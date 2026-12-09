@@ -1,7 +1,7 @@
 {
   "name": "rikaikun",
   "version": "3.2.42",
-  "description": "rikaikun is a Chrome extension that helps you to read Japanese web pages by showing the reading and English definition of Japanese words when you hover over them.",
+  "description": "A Chrome extension that looks up selected Japanese text in an offline dictionary.",
   "private": true,
   "engines": {
     "node": ">=22.0.0"

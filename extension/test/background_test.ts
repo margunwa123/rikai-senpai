@@ -123,6 +123,31 @@ describe('background.ts', function () {
     });
   });
 
+  describe('when selection lookup is toggled from Settings', function () {
+    it('uses the same enable state as the toolbar and enables open tabs', async function () {
+      rcxMain.enabled = false;
+      chrome.windows.getAll.yields([{ tabs: [{ id: 12 }, { id: 13 }] }]);
+      const response = sinon.spy();
+
+      await sendMessageToBackground({
+        request: { type: 'setEnabled', enabled: true },
+        responseCallback: response,
+      });
+
+      expect(rcxMain.enabled).to.equal(true);
+      expect(chrome.storage.local.set).to.have.been.calledWith({
+        enabled: true,
+      });
+      expect(chrome.tabs.sendMessage).to.have.been.calledWithMatch(12, {
+        type: 'enable',
+      });
+      expect(chrome.tabs.sendMessage).to.have.been.calledWithMatch(13, {
+        type: 'enable',
+      });
+      expect(response).to.have.been.calledWith(true);
+    });
+  });
+
   describe('when sent resetDict message', function () {
     it('should call rcxMain.resetDict', async function () {
       const resetStub = sinon.stub(rcxMain, 'resetDict');

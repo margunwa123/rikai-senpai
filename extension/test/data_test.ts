@@ -65,6 +65,23 @@ describe('data.ts', function () {
   });
 
   describe('wordSearch', function () {
+    it('looks up a Japanese prefix and deinflects 食べました', function () {
+      expect(
+        rcxDict.wordSearch('日本語です', false)?.data
+      ).to.include.something.like({
+        entry: /^日本語 /,
+      });
+      expect(
+        rcxDict.wordSearch('食べました', false)?.data
+      ).to.include.something.like({
+        entry: /^食べる /,
+      });
+    });
+
+    it('does not skip leading English to search a later Japanese word', function () {
+      expect(rcxDict.wordSearch('Word: 食べました', false)).to.equal(null);
+    });
+
     it('should return results for deinflected copula', function () {
       expect(
         rcxDict.wordSearch('です', /* doNames= */ false)?.data

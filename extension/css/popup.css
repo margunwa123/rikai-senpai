@@ -83,6 +83,12 @@ table {
 
 /* used for word definitions */
 
+#rikaikun-shadow button {
+  display: block;
+  font: inherit;
+  margin-top: 4px;
+}
+
 .w-kanji {
   color: var(--kanji-color);
   font-size: 18px;

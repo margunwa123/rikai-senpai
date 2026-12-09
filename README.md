@@ -1,10 +1,5 @@
-# rikaikun <!-- omit in toc -->
+# Rikaisenpai <!-- omit in toc -->
 
-[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/jipdnfibhldikgcjhfnomkfpcebammhp?style=flat)](https://chrome.google.com/webstore/detail/rikaikun/jipdnfibhldikgcjhfnomkfpcebammhp)
-[![Chrome Web Store Users](https://img.shields.io/chrome-web-store/users/jipdnfibhldikgcjhfnomkfpcebammhp?style=flat)](https://chrome.google.com/webstore/detail/rikaikun/jipdnfibhldikgcjhfnomkfpcebammhp)
-[![Mergify Status](https://img.shields.io/endpoint.svg?url=https://api.mergify.com/v1/badges/melink14/rikaikun&style=flat)](https://mergify.com)
-[![codecov](https://codecov.io/gh/melink14/rikaikun/branch/main/graph/badge.svg?token=4nZ7madoqJ)](https://codecov.io/gh/melink14/rikaikun)
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/e342d582357449f38d9255c247e37159)](https://www.codacy.com/gh/melink14/rikaikun/dashboard?utm_source=github.com&utm_medium=referral&utm_content=melink14/rikaikun&utm_campaign=Badge_Grade)
 [![semantic-release: conventional](https://img.shields.io/badge/semantic--release-conventional-commits?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
 [![Code Style: Prettier](https://img.shields.io/badge/code_style-prettier-ff69b4.svg?style=flat)](https://github.com/prettier/prettier)
 [![License GPL-3.0](https://img.shields.io/github/license/melink14/rikaikun?style=flat)](https://github.com/melink14/rikaikun/blob/main/LICENSE)
@@ -13,81 +8,46 @@
 [![All Contributors](https://img.shields.io/github/all-contributors/melink14/rikaikun?color=orange)](#contributors)
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.0-4baaaa.svg)](CODE_OF_CONDUCT.md)
 
-rikaikun is a Chrome extension that helps you to read Japanese web pages by showing the reading and English definition of Japanese words when you hover over them.
+Rikaisenpai is a fork of [Rikaikun](https://github.com/melink14/rikaikun) for Chrome. Select Japanese text to see its reading and English definitions. The dictionaries are bundled, so lookup works offline.
 
 ## Table of Contents <!-- omit in toc -->
 
-- [Background](#background)
-  - [Current Goals](#current-goals)
 - [Install](#install)
-  - [Via the Chrome Web Store](#via-the-chrome-web-store)
-  - [Via Microsoft Edge Add-ons](#via-microsoft-edge-add-ons)
-  - [As an Unpacked Extension](#as-an-unpacked-extension)
 - [Usage](#usage)
-  - [Features](#features)
-  - [Options](#options)
-    - [Keyboard Shortcuts](#keyboard-shortcuts)
-- [Maintainers](#maintainers)
+  - [Settings](#settings)
+  - [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Lookup behavior and limitations](#lookup-behavior-and-limitations)
+- [Tests](#tests)
+- [Background](#background)
 - [Credits](#credits)
 - [Contributing](#contributing)
   - [Contributors ✨](#contributors-)
 - [License](#license)
 
-## Background
-
-rikaikun is a port of [Rikaichan](https://www.polarcloud.com/getrcx/) I started in 2010 when Chrome released its extension API. It was originally hosted on Google Code until Google Code was canceled and everything was migrated to GitHub.
-
-Rikaichan was a Firefox extension that emulated the popup translations of RikaiXUL. It was the best Japanese-to-English inline translation tool in the browser.
-
-I started with the idea that I would create the Chrome equivalent of Rikaichan from scratch using my own ideas. However, after I tried Rikaichan, I realized that it was already quite good, and starting from scratch would be wasting the excellent work of its developers. Instead, I forked Rikaichan and updated the APIs to work with the Chrome extension model.
-
-In 2018, Firefox killed the extension model that Rikaichan was based on, but other similar extensions have since been created and ported to various browsers. Not much was happening with rikaikun during that time but we've started to work on it again!
-
-### Current Goals
-
-- Refactor code base such that it becomes very easy to maintain and contribute to.
-- Fix bugs in dictionary output.
-- Work on new features like other dictionaries, OCR, and static popup/lookup bar. Feel free to suggest/:thumbsup: more.
-
 ## Install
 
-### Via the Chrome Web Store
+1. From this checkout, with Node.js 22 or newer, run:
 
-Visit rikaikun on the [Chrome Web Store](https://chrome.google.com/webstore/detail/rikaikun/jipdnfibhldikgcjhfnomkfpcebammhp) and click 'Add to Chrome'.
+   ```sh
+   CI=true npm ci
+   npm run build
+   ```
 
-### Via Microsoft Edge Add-ons
-
-Visit rikaikun on [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/rikaikun/ebdggalafggfhdllgohjbpgnmfppdfih) and click 'Get'.
-
-### As an Unpacked Extension
-
-You can also install rikaikun from the source as an unpacked extension:
-
-- Get the [latest release](https://github.com/melink14/rikaikun/releases/latest) from Github:
-- Follow [these instructions](https://github.com/web-scrobbler/web-scrobbler/wiki/Install-an-unpacked-extension) from the web-scrobbler Chrome extension. (substituting rikaikun where appropriate)
+2. In Chrome 109 or newer, open `chrome://extensions` and turn on **Developer mode**.
+3. Choose **Load unpacked** and select this checkout’s `dist/` directory.
+4. Reload any pages you had open before installing the extension.
 
 ## Usage
 
-Activate the extension by clicking on the 理 in the top right. When the introductory pop up appears, rikaikun is ready for action.
+1. Click the **理** toolbar icon to enable Rikaisenpai.
+2. Drag across Japanese text and release the mouse, or double-click a Japanese word. Try `日本語` or `食べました`.
+3. Click **Copy** in the popup to copy entries while keeping the page text selected. Click outside, clear the selection, or press Escape to close the popup.
 
-When rikaikun is active, hovering over Japanese words will trigger a translation pop-up.
+### Settings
 
-See it in action in this [Youtube demo](https://www.youtube.com/watch?v=DFRTt6d0s3c) by [Tariq Sheikh](https://www.youtube.com/channel/UCRAL2bcBZ1Cw-xyPwelpi8A).
+Right-click the **理** toolbar icon and choose **Options** to open **Rikaisenpai Settings** in its own tab. You can enable or disable lookup, change popup placement and colors, show readings only, and configure shortcuts, copy formatting, kanji information, and optional speech.
 
-### Features
-
-- Read out the Japanese words using Chrome Text To Speech capabilities. (Off by default)
-- Change where the popup appears on your screen. (Where your mouse cursor is by default)
-- Copy current definitions to they keyboard.
-- Add a delay before popup is shown to avoid constant distractions.
-- Require a modifier key to be held down in order to see popups.
-- Hide definitions to see only the readings of words.
-
-### Options
-
-You can access the options from [the extension page](chrome://extensions/?options=jipdnfibhldikgcjhfnomkfpcebammhp) if you have it installed or by right clicking on the rikaikun icon.
-
-#### Keyboard Shortcuts
+### Keyboard Shortcuts
 
 <!-- Generated with https://www.tablesgenerator.com/markdown_tables -->
 
@@ -99,15 +59,31 @@ You can access the options from [the extension page](chrome://extensions/?option
 | C           | Copy to clipboard          |
 | D           | Hide/show definitions      |
 | Shift/Enter | Switch dictionaries        |
-| B           | Previous character         |
-| M           | Next character             |
-| N           | Next word                  |
 | J           | Scroll back definitions    |
 | K           | Scroll forward definitions |
+| Esc         | Close the popup            |
 
-## Maintainers
+## Lookup behavior and limitations
 
-[@melink14](https://github.com/melink14)
+- Lookup uses Rikaikun’s original prefix matching, deinflection, dictionaries, and definition formatting. It starts at the beginning of the selection after leading spaces, tabs, or newlines, and considers up to 13 UTF-16 code units within the selection. Select the Japanese word itself if it follows English or another word.
+- Mouse drag and double-click lookups work on selectable text on ordinary web pages and in standard text and search fields and text areas. Chrome’s restricted pages, password fields, and apps that draw text on a canvas (such as Google Docs) are unsupported. Keyboard-only and touch selection do not trigger lookup.
+- Chrome decides the boundaries of a double-click selection. Drag to choose an exact word or inflected form when those boundaries aren’t what you want.
+
+## Tests
+
+Run `npm run checktypes` and `npm run build` for a build check. On macOS, set the path to Chrome before running the test suite:
+
+```sh
+export RIKAIKUN_PUPPETEER_EXEC_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+npm run test:update-baselines
+npm test
+```
+
+The first test command prepares local screenshot baselines for your browser. The tests cover selection timing and input, popup interaction and dismissal, stale replies, and dictionary behavior.
+
+## Background
+
+[Erek Speed (`@melink14`)](https://github.com/melink14) started Rikaikun in 2010 as a Chrome port of [Rikaichan](https://www.polarcloud.com/getrcx/), which was based on RikaiXUL. Rikaisenpai replaces the hover trigger with selection while retaining the upstream lookup engine, data, and popup.
 
 ## Credits
 

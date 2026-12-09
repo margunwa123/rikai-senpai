@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "rikaikun",
+  "name": "Rikaisenpai",
   "version": "3.2.42",
   "minimum_chrome_version": "109",
-  "description": "rikaikun shows the reading and English definition of Japanese words when you hover over Japanese text in the browser.",
+  "description": "Select Japanese text to see its reading and English definitions from an offline dictionary.",
   "icons": {
     "48": "images/icon48.png",
     "128": "images/icon128.png"
@@ -20,7 +20,7 @@
   },
   "options_ui": {
     "page": "options.html",
-    "open_in_tab": false
+    "open_in_tab": true
   },
   "content_scripts": [
     {
@@ -28,13 +28,6 @@
       "match_about_blank": true,
       "js": ["rikaicontent.js"],
       "all_frames": true
-    },
-    {
-      "matches": ["https://docs.google.com/*"],
-      "js": ["docs-annotate-canvas.js"],
-      "run_at": "document_start",
-      "all_frames": true,
-      "world": "MAIN"
     }
   ],
   "web_accessible_resources": [

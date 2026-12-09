@@ -1,7 +1,6 @@
 const defaultConfig = {
   copySeparator: 'tab',
   disablekeys: false,
-  highlight: true,
   outlineOkurigana: true,
   kanjicomponents: true,
   lineEnding: 'n',
@@ -10,10 +9,7 @@ const defaultConfig = {
   minihelp: true,
   onlyreading: false,
   popupcolor: 'blue',
-  popupDelay: 150,
   popupLocation: 0,
-  showOnKey: '',
-  textboxhl: false,
   ttsEnabled: false,
   kanjiInfo: [
     { code: 'H', name: 'Halpern', shouldDisplay: true },
@@ -85,10 +81,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
   void (async () => {
     const config = await configPromise;
 
-    Object.entries(changes).map((change) => {
-      (config[change[0] as keyof MutableConfig] as unknown) =
-        change[1].newValue;
-    });
+    for (const [key, change] of Object.entries(changes)) {
+      if (Object.hasOwn(defaultConfig, key)) {
+        (config[key as keyof MutableConfig] as unknown) =
+          change.newValue ?? defaultConfig[key as keyof MutableConfig];
+      }
+    }
   })();
 });
 

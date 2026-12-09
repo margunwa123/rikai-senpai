@@ -29,18 +29,37 @@ class OptionsForm extends LitElement {
 
   private async fetchAndRender() {
     const options = await configPromise;
+    const { enabled } = await chrome.storage.local.get({ enabled: false });
 
     return html`
-      <div id="rikaikun-options">
+      <main id="rikaikun-options">
+        <h1>Rikaisenpai Settings</h1>
+        <p>Drag over or double-click Japanese text to look it up offline.</p>
+        <label>
+          <input
+            id="lookup-enabled"
+            type="checkbox"
+            .checked=${enabled}
+            @change=${this.toggleLookup}
+          />
+          Enable selection lookup
+        </label>
         <form
           id="optform"
           name="optform"
-          @change=${(event: OptionEvent) =>
-            chrome.storage.sync.set(event.__update, () => this.showToast())}
+          @change=${(event: OptionEvent) => {
+            if (event.__update) {
+              chrome.storage.sync.set(event.__update, () => {
+                this.showToast(
+                  chrome.runtime.lastError ? 'Could not save setting' : 'Saved'
+                );
+              });
+            }
+          }}
         >
           <div id="options">
-            <div id="gencon" class="tab-content">
-              <h1>General</h1>
+            <section id="gencon">
+              <h2>Lookup &amp; popup</h2>
               <p>
                 Popup color:
                 <select
@@ -83,26 +102,10 @@ class OptionsForm extends LitElement {
                       popupLocation: parseInt(event.target.value),
                     })}
                 >
-                  <option value="0">Cursor</option>
+                  <option value="0">Near the selected text</option>
                   <option value="1">Top Left</option>
                   <option value="2">Bottom Right</option>
                 </select>
-                <br />
-                <input
-                  type="checkbox"
-                  ?checked=${options.highlight}
-                  @change=${(event: OptionEvent) =>
-                    (event.__update = { highlight: event.target.checked })}
-                />
-                Highlight text
-                <br />
-                <input
-                  type="checkbox"
-                  ?checked=${options.textboxhl}
-                  @change=${(event: OptionEvent) =>
-                    (event.__update = { textboxhl: event.target.checked })}
-                />
-                Highlight text inside of text boxes
                 <br />
                 <input
                   type="checkbox"
@@ -129,54 +132,10 @@ class OptionsForm extends LitElement {
                     (event.__update = { minihelp: event.target.checked })}
                 />
                 Show mini help
-                <br />
-                <br />
-                Show popup with delay:
-                <input
-                  type="number"
-                  min="1"
-                  value=${options.popupDelay}
-                  @change=${(event: OptionEvent) =>
-                    (event.__update = {
-                      popupDelay: event.target.valueAsNumber,
-                    })}
-                />
-                milliseconds
               </p>
-            </div>
-            <div id="keycon" class="tab-content">
-              <h1>Keyboard</h1>
-              Show popup only on pressed key:<br />
-              <div
-                @change=${(event: OptionEvent) =>
-                  (event.__update = { showOnKey: event.target.value })}
-              >
-                <input
-                  type="radio"
-                  name="showOnKey"
-                  value=""
-                  ?checked=${options.showOnKey === ''}
-                />Not used<br />
-                <input
-                  type="radio"
-                  name="showOnKey"
-                  value="Alt"
-                  ?checked=${options.showOnKey === 'Alt'}
-                />Alt<br />
-                <input
-                  type="radio"
-                  name="showOnKey"
-                  value="Ctrl"
-                  ?checked=${options.showOnKey === 'Ctrl'}
-                />Ctrl<br />
-                <input
-                  type="radio"
-                  name="showOnKey"
-                  value="Alt+Ctrl"
-                  ?checked=${options.showOnKey === 'Alt+Ctrl'}
-                />Alt+Ctrl<br />
-              </div>
-              <br />
+            </section>
+            <details id="keycon">
+              <summary>Keyboard shortcuts</summary>
               <strong>Keys when popup is visible</strong><br /><br />
               <table>
                 <tr>
@@ -204,24 +163,16 @@ class OptionsForm extends LitElement {
                   <td>Switch dictionaries</td>
                 </tr>
                 <tr>
-                  <td>B</td>
-                  <td>Previous character</td>
-                </tr>
-                <tr>
-                  <td>M</td>
-                  <td>Next character</td>
-                </tr>
-                <tr>
-                  <td>N</td>
-                  <td>Next word</td>
-                </tr>
-                <tr>
                   <td>J</td>
                   <td>Scroll back definitions</td>
                 </tr>
                 <tr>
                   <td>K</td>
                   <td>Scroll forward definitions</td>
+                </tr>
+                <tr>
+                  <td>Esc</td>
+                  <td>Close the popup</td>
                 </tr>
               </table>
               <br />
@@ -231,10 +182,10 @@ class OptionsForm extends LitElement {
                 @change=${(event: OptionEvent) =>
                   (event.__update = { disablekeys: event.target.checked })}
               />
-              Disable these keys
-            </div>
-            <div id="kanjicon" class="tab-content">
-              <h1>Kanji Dictionary</h1>
+              Disable optional shortcuts
+            </details>
+            <details id="kanjicon">
+              <summary>Kanji dictionary</summary>
               <p>
                 <strong>Displayed information:</strong><br /><br />
                 <input
@@ -261,9 +212,9 @@ class OptionsForm extends LitElement {
                   `;
                 })}
               </p>
-            </div>
-            <div id="clipcon" class="tab-content">
-              <h1>Copy to Clipboard</h1>
+            </details>
+            <details id="clipcon">
+              <summary>Copy format</summary>
               <table>
                 <tr>
                   <td>Line ending:</td>
@@ -332,9 +283,9 @@ class OptionsForm extends LitElement {
                   </td>
                 </tr>
               </table>
-            </div>
-            <div id="tts" class="tab-content">
-              <h1>Text-To-Speech</h1>
+            </details>
+            <details id="tts">
+              <summary>Text-to-speech</summary>
               <input
                 type="checkbox"
                 ?checked=${options.ttsEnabled}
@@ -342,68 +293,94 @@ class OptionsForm extends LitElement {
                   (event.__update = { ttsEnabled: event.target.checked })}
               />
               Enabled
-            </div>
+            </details>
           </div>
         </form>
-      </div>
+      </main>
     `;
   }
 
   static override styles = css`
-    #rikaikun-options,
-    #rikaikun-options td {
-      font-family: sans-serif;
-      font-size: 10pt;
-      padding: 0 10px;
+    #rikaikun-options {
+      font:
+        1rem/1.6 system-ui,
+        sans-serif;
+      margin: 2rem auto;
+      max-width: 42rem;
+      padding: 0 1rem;
+    }
+
+    h1 {
+      margin-bottom: 0;
+    }
+
+    h2 {
+      font-size: 1.2rem;
     }
 
     table {
       border-spacing: 5px;
     }
 
-    .tab {
-      background-color: #eee;
-      border: 1px solid #999;
-      border-bottom: 0;
-      color: #ccc;
-      display: inline;
-      font-style: italic;
-      margin-left: 3px;
-      padding: 5px;
+    #gencon,
+    details {
+      border-top: 1px solid #aaa;
+      margin-top: 1rem;
+      padding-top: 0.5rem;
     }
 
-    .active-tab {
-      color: #000;
-      font-style: normal;
+    summary {
+      cursor: pointer;
+      font-weight: 600;
     }
 
-    .selected-tab {
-      background-color: #dde;
-      color: #000;
-      font-style: normal;
-      font-weight: bold;
-    }
-
-    .tab-content.hide {
-      display: none;
-    }
-
-    #options {
-      background-color: #dde;
-      border: 1px solid black;
-      clear: both;
-      padding: 10px;
-    }
-
-    #options p,
-    #options form {
-      margin: 0;
-      padding: 0;
+    select,
+    input {
+      font: inherit;
     }
   `;
 
-  private showToast() {
-    void this.shadowRoot!.querySelector('lit-toast')!.show('Saved', 2500);
+  override connectedCallback() {
+    super.connectedCallback();
+    chrome.storage.onChanged.addListener(this.updateLookupCheckbox);
+  }
+
+  override disconnectedCallback() {
+    chrome.storage.onChanged.removeListener(this.updateLookupCheckbox);
+    super.disconnectedCallback();
+  }
+
+  private updateLookupCheckbox = (
+    changes: Record<string, chrome.storage.StorageChange>,
+    area: string
+  ) => {
+    const checkbox =
+      this.shadowRoot?.querySelector<HTMLInputElement>('#lookup-enabled');
+    if (area === 'local' && changes.enabled && checkbox) {
+      checkbox.checked = changes.enabled.newValue === true;
+    }
+  };
+
+  private toggleLookup = (event: Event) => {
+    const checkbox = event.target as HTMLInputElement;
+    const enabled = checkbox.checked;
+    checkbox.disabled = true;
+    chrome.runtime.sendMessage(
+      { type: 'setEnabled', enabled },
+      (saved?: boolean) => {
+        checkbox.disabled = false;
+        if (chrome.runtime.lastError || saved !== enabled) {
+          checkbox.checked = !enabled;
+          this.showToast('Could not change lookup setting');
+          return;
+        }
+        this.showToast();
+      }
+    );
+  };
+
+  private showToast(message = 'Saved') {
+    void this.shadowRoot!.querySelector('lit-toast')!.show(message, 2500);
   }
 }
 

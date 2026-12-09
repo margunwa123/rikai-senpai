@@ -77,10 +77,14 @@ class RcxMain {
   }
   _onTabSelect(tabId: number) {
     if (this.enabled) {
-      void chrome.tabs.sendMessage(tabId, {
-        type: 'enable',
-        config: this.config,
-      });
+      void chrome.tabs.sendMessage(
+        tabId,
+        {
+          type: 'enable',
+          config: this.config,
+        },
+        () => void chrome.runtime.lastError
+      );
     }
   }
 
@@ -134,11 +138,11 @@ class RcxMain {
 
   async copyToClip(tab: chrome.tabs.Tab | undefined, entries: DictEntryData[]) {
     if (tab?.id === undefined) {
-      return;
+      return false;
     }
     const text = this.savePrep(true, entries);
     if (text === null) {
-      return;
+      return false;
     }
 
     await setupOffscreenDocument();
@@ -155,11 +159,12 @@ class RcxMain {
       );
     }
 
-    this.showPopupInTab(tab.id, 'Copied to clipboard.');
+    return true;
   }
 
   miniHelp =
-    '<span style="font-weight:bold">Rikaikun enabled!</span><br><br>' +
+    '<span style="font-weight:bold">Rikaisenpai enabled!</span><br>' +
+    'Select Japanese text to look it up.<br><br>' +
     '<table cellspacing=5>' +
     '<tr><td>A</td><td>Alternate popup location</td></tr>' +
     '<tr><td>Z</td><td>Zoom popup</td></tr>' +
@@ -167,33 +172,31 @@ class RcxMain {
     '<tr><td>C</td><td>Copy to clipboard</td></tr>' +
     '<tr><td>D</td><td>Hide/show definitions</td></tr>' +
     '<tr><td>Shift/Enter&nbsp;&nbsp;</td><td>Switch dictionaries</td></tr>' +
-    '<tr><td>B</td><td>Previous character</td></tr>' +
-    '<tr><td>M</td><td>Next character</td></tr>' +
-    '<tr><td>N</td><td>Next word</td></tr>' +
     '<tr><td>J</td><td>Scroll back definitions</td></tr>' +
     '<tr><td>K</td><td>Scroll forward definitions</td></tr>' +
+    '<tr><td>Esc</td><td>Close the popup</td></tr>' +
     '</table>';
 
   // Function which enables the inline mode of rikaikun
   // Unlike rikaichan there is no lookup bar so this is the only enable.
   inlineEnable(tabId: number, mode: number) {
     // Send message to current tab to add listeners and create stuff
-    void chrome.tabs.sendMessage(tabId, {
-      type: 'enable',
-      config: this.config,
-    });
-    this.enabled = true;
-    // Don't wait for this to finish since we're not using it except at startup.
-    void chrome.storage.local.set({ enabled: true });
+    void this.saveEnabledState(true);
+    this.onTabSelect(tabId);
 
     if (mode === 1) {
       if (this.config.minihelp) {
         this.showPopupInTab(tabId, this.miniHelp);
       } else {
-        this.showPopupInTab(tabId, 'Rikaikun enabled!');
+        this.showPopupInTab(tabId, 'Rikaisenpai enabled!');
       }
     }
-    this.updateBadgeBasedOnEnabledState(true);
+  }
+
+  private saveEnabledState(enabled: boolean) {
+    this.enabled = enabled;
+    this.updateBadgeBasedOnEnabledState(enabled);
+    return chrome.storage.local.set({ enabled });
   }
 
   private updateBadgeBasedOnEnabledState(enabled: boolean) {
@@ -217,30 +220,34 @@ class RcxMain {
       },
       {
         frameId: 0,
-      }
+      },
+      () => void chrome.runtime.lastError
     );
   }
 
-  // This function disables rikaikun in all tabs.
-  inlineDisable() {
-    this.enabled = false;
-    // Don't wait for this to finish since we're not using it except at startup.
-    void chrome.storage.local.set({ enabled: false });
-    this.updateBadgeBasedOnEnabledState(false);
+  setEnabled(enabled: boolean) {
+    const saved = this.saveEnabledState(enabled);
+    this.syncTabs();
+    return saved;
+  }
 
-    // Send a disable message to all browsers
+  syncTabs() {
     chrome.windows.getAll({ populate: true }, (windows) => {
-      for (const window of windows) {
-        const tabs = window.tabs;
-        if (tabs === undefined) {
-          continue;
-        }
-        for (const tab of tabs) {
+      for (const window of windows ?? []) {
+        for (const tab of window.tabs ?? []) {
           const tabId = tab.id;
           if (tabId === undefined) {
             continue;
           }
-          void chrome.tabs.sendMessage(tabId, { type: 'disable' });
+          if (this.enabled) {
+            this.onTabSelect(tabId);
+          } else {
+            chrome.tabs.sendMessage(
+              tabId,
+              { type: 'disable' },
+              () => void chrome.runtime.lastError
+            );
+          }
         }
       }
     });
@@ -251,7 +258,7 @@ class RcxMain {
       return;
     }
     if (this.enabled) {
-      this.inlineDisable();
+      void this.setEnabled(false);
     } else {
       this.inlineEnable(tab.id, 1);
     }

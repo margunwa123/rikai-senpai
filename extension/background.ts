@@ -28,6 +28,17 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
   rcxMain.onTabSelect(activeInfo.tabId);
 });
 
+// Keep already-enabled tabs up to date when settings change.
+// eslint-disable-next-line @typescript-eslint/no-misused-promises
+chrome.storage.onChanged.addListener(async (_changes, area) => {
+  if (area === 'sync') {
+    const rcxMain = await rcxMainPromise;
+    if (rcxMain.enabled) {
+      rcxMain.syncTabs();
+    }
+  }
+});
+
 chrome.runtime.onMessage.addListener((request, sender, response) => {
   testOnlyPromiseHolder.onMessagePromise = (async () => {
     const rcxMain = await rcxMainPromise;
@@ -38,6 +49,12 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
           throw new TypeError('sender.tab is always defined here.');
         }
         rcxMain.onTabSelect(sender.tab.id);
+        break;
+      case 'setEnabled':
+        if (typeof request.enabled === 'boolean') {
+          await rcxMain.setEnabled(request.enabled);
+          response(request.enabled);
+        }
         break;
       case 'xsearch':
         console.log('xsearch');
@@ -60,13 +77,19 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
         break;
       case 'switchOnlyReading':
         console.log('switchOnlyReading');
-        void chrome.storage.sync.set({
+        await chrome.storage.sync.set({
           onlyreading: !rcxMain.config.onlyreading,
         });
+        response(true);
         break;
       case 'copyToClip':
         console.log('copyToClip');
-        await rcxMain.copyToClip(sender.tab, request.entry);
+        try {
+          response(await rcxMain.copyToClip(sender.tab, request.entry));
+        } catch (error) {
+          console.error(error);
+          response(false);
+        }
         break;
       case 'playTTS':
         console.log('playTTS');

@@ -1,4 +1,4 @@
-import { resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
+import { resetMouse, sendKeys } from '@web/test-runner-commands';
 import { visualDiff } from '@web/test-runner-visual-regression';
 import { use } from 'chai';
 import sinon from 'sinon';
@@ -92,7 +92,7 @@ describe('Visual Regression Tests', function () {
 
     configureMessagePassing();
     // Needed for toggling rikaikun off since it sends disable message to all tabs.
-    sinonChrome.windows.getAll.returns([{ tabs: [{ id: 0 }] }]);
+    sinonChrome.windows.getAll.yields([{ tabs: [{ id: 0 }] }]);
 
     // Enable and clear help popup.
     await toggleRikaikun();
@@ -103,6 +103,7 @@ describe('Visual Regression Tests', function () {
   afterEach(async function () {
     await updateConfiguration(defaultConfig);
     await toggleRikaikun();
+    window.getSelection()!.removeAllRanges();
     await resetMouse();
     sinonChrome.reset();
     sinon.restore();
@@ -115,14 +116,11 @@ describe('Visual Regression Tests', function () {
     ['blue', 'black', 'lightblue', 'yellow'].forEach((color) => {
       it(`should render correctly with ${color} theme`, async function () {
         await updateConfiguration({ popupcolor: color });
-        const clock = sinon.useFakeTimers();
         const span = insertHtmlIntoDomAndReturnFirstTextNode(
           '<span>あいたくない</span>'
         ) as HTMLSpanElement;
 
-        await triggerMousemoveAtElementStart(span);
-        // Tick the clock forward to account for the popup delay.
-        clock.tick(150);
+        selectElementText(span);
         await waitForVisiblePopup();
         // Press 'k' to scroll down once to snapshot state where both
         // directions are scrollable.
@@ -136,14 +134,11 @@ describe('Visual Regression Tests', function () {
   describe('zoom', function () {
     for (const level of [1, 2, 3, 4]) {
       it(`should work at zoom level ${level}`, async function () {
-        const clock = sinon.useFakeTimers();
         const span = insertHtmlIntoDomAndReturnFirstTextNode(
           '<span>虫眼鏡</span>'
         ) as HTMLSpanElement;
 
-        await triggerMousemoveAtElementStart(span);
-        // Tick the clock forward to account for the popup delay.
-        clock.tick(150);
+        selectElementText(span);
         await waitForVisiblePopup();
         for (let i = 0; i < level; i++) {
           await sendKeys({ press: 'z' });
@@ -161,14 +156,11 @@ describe('Visual Regression Tests', function () {
     ['blue', 'black', 'lightblue', 'yellow'].forEach((color) => {
       it(`should render correctly with ${color} theme`, async function () {
         await updateConfiguration({ popupcolor: color });
-        const clock = sinon.useFakeTimers();
         const span = insertHtmlIntoDomAndReturnFirstTextNode(
           '<span>立</span>'
         ) as HTMLSpanElement;
 
-        await triggerMousemoveAtElementStart(span);
-        // Tick the clock forward to account for the popup delay.
-        clock.tick(150);
+        selectElementText(span, { shiftKey: true });
         await waitForVisiblePopup();
 
         await takeSnapshot(`kanji-entries-${color}`);
@@ -184,14 +176,11 @@ describe('Visual Regression Tests', function () {
             popupcolor: color,
             outlineOkurigana: false,
           });
-          const clock = sinon.useFakeTimers();
           const span = insertHtmlIntoDomAndReturnFirstTextNode(
             '<span>立</span>'
           ) as HTMLSpanElement;
 
-          await triggerMousemoveAtElementStart(span);
-          // Tick the clock forward to account for the popup delay.
-          clock.tick(150);
+          selectElementText(span, { shiftKey: true });
           await waitForVisiblePopup();
 
           await takeSnapshot(`kanji-entries-${color}-no-highlight`);
@@ -206,40 +195,16 @@ describe('Visual Regression Tests', function () {
     ['blue', 'black', 'lightblue', 'yellow'].forEach((color) => {
       it(`should render correctly with ${color} theme`, async function () {
         await updateConfiguration({ popupcolor: color });
-        const clock = sinon.useFakeTimers();
         const span = insertHtmlIntoDomAndReturnFirstTextNode(
           '<span>森</span>'
         ) as HTMLSpanElement;
 
-        await triggerMousemoveAtElementStart(span);
-        // Tick the clock forward to account for the popup delay.
-        clock.tick(150);
+        selectElementText(span);
         await waitForVisiblePopup();
         await sendKeys({ press: 'Shift' });
         await sendKeys({ press: 'Shift' });
 
         await takeSnapshot(`name-entries-${color}`);
-      });
-    });
-  });
-
-  describe('title translation', function () {
-    // Disable ban on logic in describe in order to dynamically generate color tests
-    // eslint-disable-next-line mocha/no-setup-in-describe
-    ['blue', 'black', 'lightblue', 'yellow'].forEach((color) => {
-      it(`should render correctly with ${color} theme`, async function () {
-        await updateConfiguration({ popupcolor: color });
-        const clock = sinon.useFakeTimers();
-        const img = insertHtmlIntoDomAndReturnFirstTextNode(
-          '<img height="20px" width="20px" title="僕は小さい"></img>'
-        ) as HTMLImageElement;
-
-        await triggerMousemoveAtElementStart(img);
-        // Tick the clock forward to account for the popup delay.
-        clock.tick(150);
-        await waitForVisiblePopup();
-
-        await takeSnapshot(`title-translation-${color}`);
       });
     });
   });
@@ -286,14 +251,11 @@ describe('Visual Regression Tests', function () {
     ['blue', 'black', 'lightblue', 'yellow'].forEach((color) => {
       it(`should render correctly with ${color} theme`, async function () {
         await updateConfiguration({ popupcolor: color });
-        const clock = sinon.useFakeTimers();
         const span = insertHtmlIntoDomAndReturnFirstTextNode(
           '<span>森</span>'
         ) as HTMLSpanElement;
 
-        await triggerMousemoveAtElementStart(span);
-        // Tick the clock forward to account for the popup delay.
-        clock.tick(150);
+        selectElementText(span);
         await waitForVisiblePopup();
         await sendKeys({ press: 'c' });
 
@@ -308,7 +270,6 @@ describe('Visual Regression Tests', function () {
     });
 
     it('should render correctly,ignoring external styles', async function () {
-      const clock = sinon.useFakeTimers();
       const span = insertHtmlIntoDomAndReturnFirstTextNode(
         '<span>森</span>'
       ) as HTMLSpanElement;
@@ -322,9 +283,7 @@ describe('Visual Regression Tests', function () {
         'body { text-align: center; } div { text-decoration: underline !important; position: relative;}';
       document.head.appendChild(style);
 
-      await triggerMousemoveAtElementStart(span);
-      // Tick the clock forward to account for the popup delay.
-      clock.tick(150);
+      selectElementText(span);
       await waitForVisiblePopup();
 
       // Take a screenshot of whole page to detect placement bugs.
@@ -371,7 +330,12 @@ function waitForVisiblePopup(): Promise<void> {
   return new Promise((resolve, reject) => {
     const startTime = Date.now();
     const checkElement = () => {
-      if (document.querySelector<HTMLDivElement>('#rikaichan-window')) {
+      if (
+        document
+          .querySelector('#rikaichan-window')
+          ?.shadowRoot?.querySelector<HTMLDivElement>('#rikaikun-shadow')?.style
+          .display === ''
+      ) {
         resolve();
         return;
       }
@@ -401,14 +365,18 @@ async function updateConfiguration(config: Partial<Config>) {
   await onActivatedHandler({ tabId: 0 });
 }
 
-async function triggerMousemoveAtElementStart(element: Element) {
-  await sendMouse({
-    type: 'move',
-    position: [
-      Math.ceil(element.getBoundingClientRect().left),
-      Math.ceil(element.getBoundingClientRect().top),
-    ],
-  });
+function selectElementText(element: Element, options: MouseEventInit = {}) {
+  element.dispatchEvent(
+    new MouseEvent('mousedown', { bubbles: true, ...options })
+  );
+  const selection = window.getSelection()!;
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  element.dispatchEvent(
+    new MouseEvent('mouseup', { bubbles: true, ...options })
+  );
 }
 
 function insertHtmlIntoDomAndReturnFirstTextNode(htmlString: string): Node {
