@@ -66,7 +66,7 @@ Right-click the **理** toolbar icon and choose **Options** to open **Rikaisenpa
 ## Lookup behavior and limitations
 
 - Lookup uses Rikaikun’s original prefix matching, deinflection, dictionaries, and definition formatting. It starts at the beginning of the selection after leading spaces, tabs, or newlines, and considers up to 13 UTF-16 code units within the selection. Select the Japanese word itself if it follows English or another word.
-- Mouse drag and double-click lookups work on selectable text on ordinary web pages and in standard text and search fields and text areas. Chrome’s restricted pages, password fields, and apps that draw text on a canvas (such as Google Docs) are unsupported. Keyboard-only and touch selection do not trigger lookup.
+- Mouse drag and double-click lookups work on selectable text on ordinary web pages, in open shadow roots, and in standard text fields and text areas. Chrome’s restricted pages, password fields, and apps that draw text on a canvas (such as Google Docs) are unsupported. Keyboard-only and touch selection do not trigger lookup.
 - Chrome decides the boundaries of a double-click selection. Drag to choose an exact word or inflected form when those boundaries aren’t what you want.
 
 ## Tests
