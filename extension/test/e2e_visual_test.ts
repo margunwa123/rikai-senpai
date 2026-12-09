@@ -1,4 +1,4 @@
-import { resetMouse, sendKeys } from '@web/test-runner-commands';
+import { resetMouse, sendKeys, sendMouse } from '@web/test-runner-commands';
 import { visualDiff } from '@web/test-runner-visual-regression';
 import { use } from 'chai';
 import sinon from 'sinon';
@@ -108,6 +108,23 @@ describe('Visual Regression Tests', function () {
     sinonChrome.reset();
     sinon.restore();
     root.remove();
+  });
+
+  it('looks up text selected inside an open shadow root', async function () {
+    const shadow = root.attachShadow({ mode: 'open' });
+    const word = document.createElement('span');
+    word.textContent = '日本語';
+    shadow.append(word);
+    const rect = word.getBoundingClientRect();
+    const y = Math.round(rect.top + rect.height / 2);
+    await sendMouse({ type: 'move', position: [Math.ceil(rect.left + 1), y] });
+    await sendMouse({ type: 'down' });
+    await sendMouse({
+      type: 'move',
+      position: [Math.floor(rect.right - 1), y],
+    });
+    await sendMouse({ type: 'up' });
+    await waitForVisiblePopup();
   });
 
   describe('scrollable word entries', function () {

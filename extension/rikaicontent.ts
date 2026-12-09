@@ -43,8 +43,11 @@ import { Config } from './configuration';
 import { DictEntryData } from './data';
 
 type TextField = HTMLTextAreaElement | HTMLInputElement;
+type SelectionSource = TextField | ShadowRoot | undefined;
+type ChromeShadowRoot = ShadowRoot & Pick<Document, 'getSelection'>;
 
 type PageSelection = {
+  source: SelectionSource;
   text: string;
   startNode: Node;
   endNode: Node;
@@ -53,32 +56,41 @@ type PageSelection = {
   bounds: Range | TextField;
 };
 
-const japaneseText = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const japaneseText =
+  /[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}]/u;
 // The upstream hover reader also sent at most 13 UTF-16 code units.
 const maxLookupLength = 13;
 
-function readSelection(field?: TextField): PageSelection | null {
-  if (field) {
-    const { selectionStart: start, selectionEnd: end } = field;
+function readSelection(source: SelectionSource): PageSelection | null {
+  if (
+    source instanceof HTMLInputElement ||
+    source instanceof HTMLTextAreaElement
+  ) {
+    const { selectionStart: start, selectionEnd: end } = source;
     if (start === null || end === null || start === end) {
       return null;
     }
     return {
-      text: field.value.slice(start, end),
-      startNode: field,
-      endNode: field,
+      source,
+      text: source.value.slice(start, end),
+      startNode: source,
+      endNode: source,
       start,
       end,
-      bounds: field,
+      bounds: source,
     };
   }
 
-  const selection = window.getSelection();
+  // Chrome exposes the range inside an open shadow root via its own selection.
+  const selection = source
+    ? (source as ChromeShadowRoot).getSelection()
+    : window.getSelection();
   if (!selection || selection.isCollapsed || !selection.rangeCount) {
     return null;
   }
   const range = selection.getRangeAt(0);
   return {
+    source,
     text: selection.toString(),
     startNode: range.startContainer,
     endNode: range.endContainer,
@@ -103,13 +115,13 @@ function sameSelection(a: PageSelection | null, b: PageSelection | null) {
 
 class RcxContent {
   private config?: Config;
-  private gesture?: { field?: TextField; before: PageSelection | null };
+  private gesture?: { source: SelectionSource; before: PageSelection | null };
   private selection: PageSelection | null = null;
   private revision = 0;
   private entry?: DictEntryData;
   private popupHost?: HTMLDivElement;
   private popup?: HTMLDivElement;
-  private anchor?: DOMRect;
+  private anchor?: Range | TextField;
   private altView = 0;
   private zoom = 0;
   private offsetY = 0;
@@ -119,6 +131,9 @@ class RcxContent {
       window.addEventListener('mousedown', this.onMouseDown, true);
       window.addEventListener('mouseup', this.onMouseUp, true);
       window.addEventListener('keydown', this.onKeyDown, true);
+      window.addEventListener('blur', this.onFrameBlur);
+      window.addEventListener('resize', this.onViewportChange);
+      window.addEventListener('scroll', this.onViewportChange, true);
       document.addEventListener(
         'selectionchange',
         this.onSelectionChange,
@@ -140,6 +155,9 @@ class RcxContent {
     window.removeEventListener('mousedown', this.onMouseDown, true);
     window.removeEventListener('mouseup', this.onMouseUp, true);
     window.removeEventListener('keydown', this.onKeyDown, true);
+    window.removeEventListener('blur', this.onFrameBlur);
+    window.removeEventListener('resize', this.onViewportChange);
+    window.removeEventListener('scroll', this.onViewportChange, true);
     document.removeEventListener(
       'selectionchange',
       this.onSelectionChange,
@@ -181,12 +199,15 @@ class RcxContent {
     ) {
       return;
     }
-    const field =
+    const root = target instanceof Node ? target.getRootNode() : undefined;
+    const source =
       target instanceof HTMLTextAreaElement ||
       target instanceof HTMLInputElement
         ? target
-        : undefined;
-    this.gesture = { field, before: readSelection(field) };
+        : root instanceof ShadowRoot
+          ? root
+          : undefined;
+    this.gesture = { source, before: readSelection(source) };
   };
 
   private onMouseUp = (event: MouseEvent) => {
@@ -199,7 +220,7 @@ class RcxContent {
       return;
     }
 
-    const selection = readSelection(gesture.field);
+    const selection = readSelection(gesture.source);
     if (!selection) {
       return;
     }
@@ -227,17 +248,23 @@ class RcxContent {
     return selection.text.replace(/^[ \t\n]+/, '').slice(0, maxLookupLength);
   }
 
-  private currentSelection() {
-    const bounds = this.selection?.bounds;
-    return readSelection(bounds instanceof Range ? undefined : bounds);
-  }
-
   private onSelectionChange = () => {
     if (
       this.selection &&
-      !sameSelection(this.selection, this.currentSelection())
+      !sameSelection(this.selection, readSelection(this.selection.source))
     ) {
       this.dismiss();
+    }
+  };
+
+  private onFrameBlur = () => {
+    this.gesture = undefined;
+    this.dismiss();
+  };
+
+  private onViewportChange = () => {
+    if (this.anchor && this.popup?.style.display === '') {
+      this.positionPopup();
     }
   };
 
@@ -258,7 +285,7 @@ class RcxContent {
       this.config &&
       revision === this.revision &&
       this.selection &&
-      sameSelection(this.selection, this.currentSelection())
+      sameSelection(this.selection, readSelection(this.selection.source))
     );
   }
 
@@ -290,7 +317,7 @@ class RcxContent {
         return;
       }
       this.entry = entry;
-      this.showPopup(html, this.selection!.bounds.getBoundingClientRect());
+      this.showPopup(html, this.selection!.bounds);
       if (pronunciationText && this.config?.ttsEnabled) {
         void chrome.runtime.sendMessage({
           type: 'playTTS',
@@ -389,7 +416,7 @@ class RcxContent {
     );
   }
 
-  showPopup(text: string, anchor?: DOMRect) {
+  showPopup(text: string, anchor?: Range | TextField) {
     if (!this.config || (!anchor && this.selection)) {
       return;
     }
@@ -398,6 +425,10 @@ class RcxContent {
       host.id = 'rikaichan-window';
       host.lang = 'ja';
       host.style.setProperty('all', 'revert', 'important');
+      host.style.setProperty('position', 'fixed', 'important');
+      host.style.setProperty('inset', '0', 'important');
+      host.style.setProperty('pointer-events', 'none', 'important');
+      host.style.setProperty('z-index', '99992', 'important');
       const shadow = host.attachShadow({ mode: 'open' });
       const css = document.createElement('link');
       css.rel = 'stylesheet';
@@ -409,9 +440,10 @@ class RcxContent {
       });
       this.popup = document.createElement('div');
       this.popup.id = 'rikaikun-shadow';
+      this.popup.style.pointerEvents = 'auto';
       shadow.append(css, this.popup);
       this.popupHost = host;
-      document.body.append(host);
+      document.documentElement.append(host);
     }
 
     this.anchor = anchor;
@@ -434,7 +466,7 @@ class RcxContent {
     if (!popup) {
       return;
     }
-    const anchor = this.anchor;
+    const anchor = this.anchor?.getBoundingClientRect();
     const gap = 6;
     const scale = 1 + this.zoom / 2;
     popup.style.position = 'absolute';
@@ -456,8 +488,8 @@ class RcxContent {
       const above = anchor.top - height - gap + this.offsetY;
       top = below + height <= window.innerHeight || above < 0 ? below : above;
     }
-    popup.style.left = `${Math.max(gap, left) + window.scrollX}px`;
-    popup.style.top = `${Math.max(gap, top) + window.scrollY}px`;
+    popup.style.left = `${Math.max(gap, left)}px`;
+    popup.style.top = `${Math.max(gap, top)}px`;
   }
 }
 

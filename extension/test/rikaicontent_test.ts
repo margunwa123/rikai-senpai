@@ -19,7 +19,7 @@ describe('Selection lookup', function () {
       popupLocation: 0,
     } as Config);
     pageText = document.createElement('span');
-    pageText.textContent = '前日本語後 English 食べました';
+    pageText.textContent = '前日本語後 English 食べましたー';
     document.body.append(pageText);
   });
 
@@ -93,6 +93,15 @@ describe('Selection lookup', function () {
     select(6, 13);
     mouse('mouseup');
     expect(searchCalls()).to.have.length(0);
+  });
+
+  it('looks up the Japanese long-vowel mark on its own', function () {
+    mouse('mousedown');
+    select(19, 20);
+    mouse('mouseup');
+    expect(
+      searchCalls().map((call) => call.args[0].text as string)
+    ).to.deep.equal(['ー']);
   });
 
   it('does not repeat a lookup for duplicate completion signals', function () {
@@ -189,6 +198,36 @@ describe('Selection lookup', function () {
     window.getSelection()!.removeAllRanges();
     document.dispatchEvent(new Event('selectionchange'));
     expect(popup()?.style.display).to.equal('none');
+  });
+
+  it('dismisses when focus moves out of the frame without clearing its highlight', function () {
+    mouse('mousedown');
+    select(1, 4);
+    mouse('mouseup');
+    replyToSearch(0)('<span>Japanese language</span>');
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(popup()?.style.display).to.equal('none');
+    expect(window.getSelection()!.toString()).to.equal('日本語');
+  });
+
+  it('positions relative to the viewport when the page body is positioned', function () {
+    const oldStyle = document.body.style.cssText;
+    document.body.style.cssText = 'position: relative; margin: 100px';
+    try {
+      mouse('mousedown');
+      select(1, 4);
+      mouse('mouseup');
+      replyToSearch(0)('<span>Japanese language</span>');
+      const range = window
+        .getSelection()!
+        .getRangeAt(0)
+        .getBoundingClientRect();
+      const card = popup()!.getBoundingClientRect();
+      expect(card.left).to.be.closeTo(range.left, 1);
+      expect(card.top).to.be.closeTo(range.bottom + 6, 1);
+    } finally {
+      document.body.style.cssText = oldStyle;
+    }
   });
 
   it('keeps the popup open on an inside press and dismisses on an outside press', function () {
