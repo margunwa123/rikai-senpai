@@ -11,5 +11,5 @@ export function copyToClipboard(text: string) {
   // and to select that content in the page before calling `execCommand()`.
   textEl.value = text;
   textEl.select();
-  document.execCommand('copy');
+  return document.execCommand('copy');
 }

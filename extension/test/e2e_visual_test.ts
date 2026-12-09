@@ -316,11 +316,15 @@ async function toggleRikaikun() {
 // Simple chrome messaging stub to make content/background communication work.
 function configureMessagePassing() {
   sinonChrome.runtime.sendMessage.callsFake(async (request, response) => {
+    if (request.type === 'copyToClipboardOffscreen') {
+      return true;
+    }
     await backgroundOnMessageHandler(
       request,
       { tab: { id: 0 } as chrome.tabs.Tab },
       response
     );
+    return undefined;
   });
   // Also forward background messages to content script.
   sinonChrome.tabs.sendMessage.callsFake((tabId, request, responseCallback) => {

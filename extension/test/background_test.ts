@@ -228,6 +228,20 @@ describe('background.ts', function () {
 
       expect(copyStub).to.be.calledWith({ id: 12 }, request.entry);
     });
+
+    it('reports failure when the offscreen clipboard write is refused', async function () {
+      sinon.stub(rcxMain, 'savePrep').returns('日本語');
+      chrome.runtime.sendMessage.resolves(false);
+      const response = sinon.spy();
+
+      await sendMessageToBackground({
+        request: { type: 'copyToClip', entry: [] },
+        tabId: 12,
+        responseCallback: response,
+      });
+
+      expect(response).to.have.been.calledWith(false);
+    });
   });
 
   describe('when sent playTTS message', function () {

@@ -147,19 +147,18 @@ class RcxMain {
 
     await setupOffscreenDocument();
     try {
-      await chrome.runtime.sendMessage({
+      const copied: unknown = await chrome.runtime.sendMessage({
         target: 'offscreen',
         type: 'copyToClipboardOffscreen',
         text: text,
       });
+      return copied === true;
     } catch (e) {
       throw new Error(
         'Error while having offscreen doc copy text to clipboard.',
         { cause: e }
       );
     }
-
-    return true;
   }
 
   miniHelp =

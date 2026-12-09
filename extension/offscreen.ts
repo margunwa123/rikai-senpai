@@ -4,11 +4,11 @@ import { tts } from './texttospeech';
 chrome.runtime.onMessage.addListener(handleMessages);
 
 let timeoutId = 0;
-function handleMessages(message: {
-  target: string;
-  type: string;
-  text: string;
-}): void {
+function handleMessages(
+  message: { target: string; type: string; text: string },
+  _sender: chrome.runtime.MessageSender,
+  sendResponse: (copied: boolean) => void
+): void {
   if (message.target !== 'offscreen') {
     return;
   }
@@ -22,7 +22,7 @@ function handleMessages(message: {
             `Value provided must be a 'string', got '${typeof message.text}'.`
           );
         }
-        copyToClipboard(message.text);
+        sendResponse(copyToClipboard(message.text));
         break;
       case 'playTtsOffscreen':
         tts.play(message.text);
