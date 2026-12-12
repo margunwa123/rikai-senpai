@@ -28,6 +28,10 @@
       "match_about_blank": true,
       "js": ["rikaicontent.js"],
       "all_frames": true
+    },
+    {
+      "matches": ["http://*/*", "https://*/*", "ftp://*/*", "file:///*"],
+      "js": ["rikaisenpai-search.js"]
     }
   ],
   "web_accessible_resources": [

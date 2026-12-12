@@ -123,6 +123,47 @@ describe('background.ts', function () {
     });
   });
 
+  describe('when sent searchWords message', function () {
+    it('responds with one rendered result per dictionary match', async function () {
+      const entry = {
+        data: [{ entry: 'a' }, { entry: 'b' }],
+        hasMore: true,
+      } as DictEntryData;
+      const wordSearch = sinon.stub(rcxMain.dict, 'wordSearch').returns(entry);
+      sinon
+        .stub(rcxMain.dict, 'makeHtml')
+        .callsFake((e) => `<b>${e!.data[0].entry}</b>`);
+      const response = sinon.spy();
+
+      await sendMessageToBackground({
+        request: { type: 'searchWords', text: '日本' },
+        responseCallback: response,
+      });
+
+      expect(wordSearch).to.have.been.calledWith('日本', false);
+      expect(response).to.have.been.calledWith({
+        results: ['<b>a</b>', '<b>b</b>'],
+      });
+    });
+
+    it('responds with no results when nothing matches or text is empty', async function () {
+      const wordSearch = sinon.stub(rcxMain.dict, 'wordSearch').returns(null);
+      const response = sinon.spy();
+
+      await sendMessageToBackground({
+        request: { type: 'searchWords', text: 'zzz' },
+        responseCallback: response,
+      });
+      await sendMessageToBackground({
+        request: { type: 'searchWords', text: '' },
+        responseCallback: response,
+      });
+
+      expect(response).to.have.always.been.calledWith({ results: [] });
+      expect(wordSearch).to.have.been.calledOnce;
+    });
+  });
+
   describe('when selection lookup is toggled from Settings', function () {
     it('uses the same enable state as the toolbar and enables open tabs', async function () {
       rcxMain.enabled = false;

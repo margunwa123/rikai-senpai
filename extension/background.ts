@@ -15,6 +15,9 @@ async function createRcxMainPromise(): Promise<RcxMain> {
 }
 const rcxMainPromise: Promise<RcxMain> = createRcxMainPromise();
 
+// Most matches RikaiSenpai Search shows for a single query.
+const maxSearchResults = 20;
+
 // eslint-disable-next-line @typescript-eslint/no-misused-promises
 chrome.action.onClicked.addListener(async (tab) => {
   const rcxMain = await rcxMainPromise;
@@ -63,6 +66,21 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
         }
         response(rcxMain.search(request.text, request.dictOption));
         break;
+      case 'searchWords': {
+        console.log('searchWords');
+        const entry =
+          typeof request.text === 'string' && request.text !== ''
+            ? rcxMain.dict.wordSearch(request.text, false, maxSearchResults)
+            : null;
+        // Render each match on its own so the overlay can show them as
+        // separate results rather than one merged popup.
+        response({
+          results: (entry?.data ?? []).map((data) =>
+            rcxMain.dict.makeHtml({ ...entry!, data: [data], hasMore: false })
+          ),
+        });
+        break;
+      }
       case 'resetDict':
         console.log('resetDict');
         rcxMain.resetDict();
