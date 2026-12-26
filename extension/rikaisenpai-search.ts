@@ -11,6 +11,8 @@ const hostId = 'rikaisenpai-search-host';
 // Dictionary lookups are local so there is no need to debounce, but a long
 // paste shouldn't walk the whole index.
 const maxQueryLength = 30;
+const unreachableMessage =
+  'Could not reach the Rikaisenpai dictionary. Reload the extension in chrome://extensions, then refresh this page.';
 
 const styles = `
   :host {
@@ -237,30 +239,40 @@ class RikaiSenpaiSearch {
       this.results?.replaceChildren();
       return;
     }
-    chrome.runtime.sendMessage(
-      { type: 'searchWords', text: query },
-      (response?: { results: string[] } | null) => {
-        if (
-          chrome.runtime.lastError ||
-          requestId !== this.requestId ||
-          !this.results
-        ) {
-          return;
+    try {
+      chrome.runtime.sendMessage(
+        { type: 'searchWords', text: query },
+        (response?: { results: string[] } | null) => {
+          if (requestId !== this.requestId || !this.results) {
+            return;
+          }
+          if (chrome.runtime.lastError || !response) {
+            this.showMessage(unreachableMessage);
+            return;
+          }
+          this.render(response.results);
         }
-        this.render(response?.results ?? []);
-      }
-    );
+      );
+    } catch {
+      // Thrown when the extension was reloaded and this page still has the
+      // old content script.
+      this.showMessage(unreachableMessage);
+    }
   };
+
+  private showMessage(text: string) {
+    const message = document.createElement('div');
+    message.className = 'message';
+    message.textContent = text;
+    this.results?.replaceChildren(message);
+  }
 
   private render(results: string[]) {
     if (!this.results) {
       return;
     }
     if (results.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'message';
-      empty.textContent = 'No results';
-      this.results.replaceChildren(empty);
+      this.showMessage('No results');
       return;
     }
     this.results.replaceChildren(

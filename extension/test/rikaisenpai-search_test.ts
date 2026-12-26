@@ -154,4 +154,28 @@ describe('RikaiSenpai Search overlay', function () {
       'new'
     );
   });
+
+  it('explains when the background does not answer', function () {
+    press(ctrlK);
+    typeQuery('日本');
+    chrome.runtime.lastError = { message: 'port closed' };
+    reply(undefined);
+    delete (chrome.runtime as { lastError?: unknown }).lastError;
+
+    expect(host()!.shadowRoot!.getElementById('results')!.textContent).to.match(
+      /Could not reach/
+    );
+  });
+
+  it('explains when sending the message throws', function () {
+    press(ctrlK);
+    chrome.runtime.sendMessage.throws(
+      new Error('Extension context invalidated.')
+    );
+    typeQuery('日本');
+
+    expect(host()!.shadowRoot!.getElementById('results')!.textContent).to.match(
+      /Could not reach/
+    );
+  });
 });
