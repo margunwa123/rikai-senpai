@@ -13,11 +13,7 @@ describe('Selection lookup', function () {
     chrome.reset();
     chrome.runtime.getURL.returnsArg(0);
     content = new TestOnlyRcxContent();
-    content.enableTab({
-      maxDictEntries: 7,
-      popupcolor: 'blue',
-      popupLocation: 0,
-    } as Config);
+    content.enableTab({ maxDictEntries: 7, onlyreading: false } as Config);
     pageText = document.createElement('span');
     pageText.textContent = '前日本語後 English 食べましたー';
     document.body.append(pageText);
@@ -240,20 +236,6 @@ describe('Selection lookup', function () {
     expect(popup()?.style.display).not.to.equal('none');
     mouse('mousedown', document.body);
     expect(popup()?.style.display).to.equal('none');
-  });
-
-  it('copies the displayed entry from the popup without clearing the highlight', function () {
-    mouse('mousedown');
-    select(1, 4);
-    mouse('mouseup');
-    replyToSearch(0)('<span>Japanese language</span>');
-    const button = popup()!.querySelector<HTMLButtonElement>('button')!;
-    button.click();
-    expect(chrome.runtime.sendMessage.lastCall.args[0].type).to.equal(
-      'copyToClip'
-    );
-    expect(popup()?.textContent).to.include('Japanese language');
-    expect(window.getSelection()!.toString()).to.equal('日本語');
   });
 
   it('does not reopen after the extension is disabled', function () {

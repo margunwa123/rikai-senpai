@@ -80,7 +80,7 @@ describe('background.ts', function () {
 
     it('should send config in message to tab', async function () {
       rcxMain.enabled = true;
-      rcxMain.config = { copySeparator: 'testValue' } as Config;
+      rcxMain.config = { maxDictEntries: 3 } as Config;
 
       await sendMessageToBackground({ request: { type: 'enable?' } });
 
@@ -93,15 +93,11 @@ describe('background.ts', function () {
 
   describe('when sent xsearch message', function () {
     it('should call response callback with the value returned by rcxMain.search', async function () {
-      const request = {
-        type: 'xsearch',
-        text: 'testXsearch',
-        dictOption: '-10',
-      };
+      const request = { type: 'xsearch', text: 'testXsearch' };
       sinon
         .stub(rcxMain, 'search')
-        .withArgs(request.text, request.dictOption)
-        .returns({ title: 'theText' } as DictEntryData);
+        .withArgs(request.text)
+        .returns({ matchLen: 4 } as DictEntryData);
       const response = sinon.spy();
 
       await sendMessageToBackground({
@@ -109,7 +105,7 @@ describe('background.ts', function () {
         responseCallback: response,
       });
 
-      expect(response).to.have.been.calledWithMatch({ title: 'theText' });
+      expect(response).to.have.been.calledWithMatch({ matchLen: 4 });
     });
 
     it('should not call rcxMain.search if request.text is an empty string', async function () {
@@ -140,7 +136,7 @@ describe('background.ts', function () {
         responseCallback: response,
       });
 
-      expect(wordSearch).to.have.been.calledWith('日本', false);
+      expect(wordSearch).to.have.been.calledWith('日本', 20);
       expect(response).to.have.been.calledWith({
         results: ['<b>a</b>', '<b>b</b>'],
       });
@@ -164,72 +160,11 @@ describe('background.ts', function () {
     });
   });
 
-  describe('when selection lookup is toggled from Settings', function () {
-    it('uses the same enable state as the toolbar and enables open tabs', async function () {
-      rcxMain.enabled = false;
-      chrome.windows.getAll.yields([{ tabs: [{ id: 12 }, { id: 13 }] }]);
-      const response = sinon.spy();
-
-      await sendMessageToBackground({
-        request: { type: 'setEnabled', enabled: true },
-        responseCallback: response,
-      });
-
-      expect(rcxMain.enabled).to.equal(true);
-      expect(chrome.storage.local.set).to.have.been.calledWith({
-        enabled: true,
-      });
-      expect(chrome.tabs.sendMessage).to.have.been.calledWithMatch(12, {
-        type: 'enable',
-      });
-      expect(chrome.tabs.sendMessage).to.have.been.calledWithMatch(13, {
-        type: 'enable',
-      });
-      expect(response).to.have.been.calledWith(true);
-    });
-  });
-
-  describe('when sent resetDict message', function () {
-    it('should call rcxMain.resetDict', async function () {
-      const resetStub = sinon.stub(rcxMain, 'resetDict');
-
-      await sendMessageToBackground({
-        request: { type: 'resetDict' },
-      });
-
-      expect(resetStub).to.be.called;
-    });
-  });
-
-  describe('when sent translate message', function () {
-    it('should call response callback with result of rcxMain.data.translate', async function () {
-      const request = {
-        type: 'translate',
-        title: 'た',
-      };
-      sinon
-        .stub(rcxMain.dict, 'translate')
-        .withArgs(request.title)
-        .returns({
-          title: 'translateTitle',
-          textLen: 4,
-        } as DictEntryData & { textLen: number });
-      const response = sinon.spy();
-
-      await sendMessageToBackground({ request, responseCallback: response });
-
-      expect(response).to.be.calledWithMatch({
-        title: 'translateTitle',
-        textLen: 4,
-      });
-    });
-  });
-
   describe('when sent makeHtml message', function () {
     it('should call response callback with the result of rcxMain.dict.makeHtml', async function () {
       const request = {
         type: 'makehtml',
-        entry: { title: 'htmlTest' } as DictEntryData,
+        entry: { matchLen: 2 } as DictEntryData,
       };
       sinon
         .stub(rcxMain.dict, 'makeHtml')
@@ -254,70 +189,6 @@ describe('background.ts', function () {
       await sendMessageToBackground({ request });
 
       expect(chrome.storage.sync.set).to.be.calledWith({ onlyreading: true });
-    });
-  });
-
-  describe('when sent copyToClip message', function () {
-    it('should call copyToClip with given tab and entry', async function () {
-      const copyStub = sinon.stub(rcxMain, 'copyToClip');
-      const request = {
-        type: 'copyToClip',
-        entry: { title: 'copyTest' } as DictEntryData,
-      };
-
-      await sendMessageToBackground({ request, tabId: 12 });
-
-      expect(copyStub).to.be.calledWith({ id: 12 }, request.entry);
-    });
-
-    it('reports failure when the offscreen clipboard write is refused', async function () {
-      sinon.stub(rcxMain, 'savePrep').returns('日本語');
-      chrome.runtime.sendMessage.resolves(false);
-      const response = sinon.spy();
-
-      await sendMessageToBackground({
-        request: { type: 'copyToClip', entry: [] },
-        tabId: 12,
-        responseCallback: response,
-      });
-
-      expect(response).to.have.been.calledWith(false);
-    });
-  });
-
-  describe('when sent playTTS message', function () {
-    it('should call setupOffscreenDocument', async function () {
-      await sendMessageToBackground({ request: { type: 'playTTS', text: '' } });
-
-      expect(chrome.offscreen.createDocument).to.be.called;
-    });
-
-    it('should send a message to the offscreen document to play TTS of text', async function () {
-      const request = {
-        type: 'playTTS',
-        text: 'textToPlay',
-      };
-
-      await sendMessageToBackground({ request });
-
-      expect(chrome.runtime.sendMessage).to.be.calledWith({
-        target: 'offscreen',
-        type: 'playTtsOffscreen',
-        text: request.text,
-      });
-    });
-
-    it('should rethrow any errors that happen while offscreen doc is playing TTS', async function () {
-      const request = {
-        type: 'playTTS',
-      };
-      const expectedError = new Error('testError');
-      chrome.runtime.sendMessage.rejects(expectedError);
-
-      await expect(sendMessageToBackground({ request }))
-        .to.be.rejectedWith('Error while having offscreen doc play TTS')
-        .and.eventually.have.property('cause')
-        .that.deep.equals(expectedError);
     });
   });
 

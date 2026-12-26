@@ -1,6 +1,5 @@
 import { configPromise } from './configuration';
 import { RcxDict } from './data';
-import { setupOffscreenDocument } from './offscreen-setup';
 import { RcxMain } from './rikaichan';
 
 /**
@@ -53,24 +52,18 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
         }
         rcxMain.onTabSelect(sender.tab.id);
         break;
-      case 'setEnabled':
-        if (typeof request.enabled === 'boolean') {
-          await rcxMain.setEnabled(request.enabled);
-          response(request.enabled);
-        }
-        break;
       case 'xsearch':
         console.log('xsearch');
         if (request.text === '') {
           break;
         }
-        response(rcxMain.search(request.text, request.dictOption));
+        response(rcxMain.search(request.text));
         break;
       case 'searchWords': {
         console.log('searchWords');
         const entry =
           typeof request.text === 'string' && request.text !== ''
-            ? rcxMain.dict.wordSearch(request.text, false, maxSearchResults)
+            ? rcxMain.dict.wordSearch(request.text, maxSearchResults)
             : null;
         // Render each match on its own so the overlay can show them as
         // separate results rather than one merged popup.
@@ -81,14 +74,6 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
         });
         break;
       }
-      case 'resetDict':
-        console.log('resetDict');
-        rcxMain.resetDict();
-        break;
-      case 'translate':
-        console.log('translate');
-        response(rcxMain.dict.translate(request.title));
-        break;
       case 'makehtml':
         console.log('makehtml');
         response(rcxMain.dict.makeHtml(request.entry));
@@ -99,30 +84,6 @@ chrome.runtime.onMessage.addListener((request, sender, response) => {
           onlyreading: !rcxMain.config.onlyreading,
         });
         response(true);
-        break;
-      case 'copyToClip':
-        console.log('copyToClip');
-        try {
-          response(await rcxMain.copyToClip(sender.tab, request.entry));
-        } catch (error) {
-          console.error(error);
-          response(false);
-        }
-        break;
-      case 'playTTS':
-        console.log('playTTS');
-        await setupOffscreenDocument();
-        try {
-          await chrome.runtime.sendMessage({
-            target: 'offscreen',
-            type: 'playTtsOffscreen',
-            text: request.text,
-          });
-        } catch (e) {
-          throw new Error('Error while having offscreen doc play TTS.', {
-            cause: e,
-          });
-        }
         break;
       default:
         console.log('Unknown background request type:');

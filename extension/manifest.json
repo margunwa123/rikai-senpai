@@ -9,7 +9,7 @@
     "128": "images/icon128.png"
   },
   "offline_enabled": true,
-  "permissions": ["clipboardWrite", "storage", "offscreen"],
+  "permissions": ["storage"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -17,10 +17,6 @@
   "action": {
     "//": "If only one icon available, setting default_icon to string is allowed.",
     "default_icon": "images/ba.png"
-  },
-  "options_ui": {
-    "page": "options.html",
-    "open_in_tab": true
   },
   "content_scripts": [
     {

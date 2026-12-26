@@ -141,12 +141,8 @@ class RcxContent {
       );
       document.addEventListener('select', this.onSelectionChange, true);
     }
-    if (this.config?.popupLocation !== config.popupLocation) {
-      this.altView = config.popupLocation;
-    }
     this.config = { ...config };
     if (this.popup && this.anchor) {
-      this.popup.dataset.theme = config.popupcolor;
       this.positionPopup();
     }
   }
@@ -181,7 +177,7 @@ class RcxContent {
     this.gesture = undefined;
     if (this.insidePopup(event)) {
       // Starting a native selection inside the popup would replace the page's
-      // selection. The Copy button copies definitions without moving it.
+      // selection.
       if (event.button === 0) {
         event.preventDefault();
       }
@@ -241,7 +237,7 @@ class RcxContent {
     }
 
     this.selection = selection;
-    this.search(event.shiftKey ? '1' : '2', true);
+    this.search();
   };
 
   private lookupText(selection: PageSelection) {
@@ -289,20 +285,20 @@ class RcxContent {
     );
   }
 
-  private search(dictOption: string, readAloud = false) {
+  private search() {
     if (!this.selection) {
       return;
     }
     const text = this.lookupText(this.selection);
     const revision = ++this.revision;
     chrome.runtime.sendMessage(
-      { type: 'xsearch', text, dictOption },
+      { type: 'xsearch', text },
       (entry?: DictEntryData | null) => {
         if (chrome.runtime.lastError || !this.isCurrent(revision)) {
           return;
         }
         if (entry) {
-          this.renderEntry(entry, readAloud ? text : undefined);
+          this.renderEntry(entry);
         } else {
           this.dismiss();
         }
@@ -310,7 +306,7 @@ class RcxContent {
     );
   }
 
-  private renderEntry(entry: DictEntryData, pronunciationText?: string) {
+  private renderEntry(entry: DictEntryData) {
     const revision = ++this.revision;
     chrome.runtime.sendMessage({ type: 'makehtml', entry }, (html?: string) => {
       if (chrome.runtime.lastError || !html || !this.isCurrent(revision)) {
@@ -318,12 +314,6 @@ class RcxContent {
       }
       this.entry = entry;
       this.showPopup(html, this.selection!.bounds);
-      if (pronunciationText && this.config?.ttsEnabled) {
-        void chrome.runtime.sendMessage({
-          type: 'playTTS',
-          text: pronunciationText.slice(0, entry.matchLen || 1),
-        });
-      }
     });
   }
 
@@ -344,20 +334,12 @@ class RcxContent {
       this.popup?.style.display !== '' ||
       event.ctrlKey ||
       event.metaKey ||
-      event.altKey ||
-      (config.disablekeys && event.key !== 'Shift') ||
-      (this.insidePopup(event) && ['Enter', ' '].includes(event.key))
+      event.altKey
     ) {
       return;
     }
 
     switch (event.key) {
-      case 'Shift':
-      case 'Enter':
-        if (!event.repeat) {
-          this.search('3');
-        }
-        break;
       case 'j':
       case 'k': {
         const lastPage = entry.data.length - config.maxDictEntries;
@@ -382,9 +364,6 @@ class RcxContent {
         this.offsetY += 20;
         this.positionPopup();
         break;
-      case 'c':
-        this.copyEntry();
-        break;
       case 'd': {
         const revision = this.revision;
         chrome.runtime.sendMessage({ type: 'switchOnlyReading' }, () => {
@@ -399,22 +378,6 @@ class RcxContent {
     }
     event.preventDefault();
   };
-
-  private copyEntry() {
-    if (!this.entry) {
-      return;
-    }
-    const button = this.popup?.querySelector('button');
-    chrome.runtime.sendMessage(
-      { type: 'copyToClip', entry: [this.entry] },
-      (copied?: boolean) => {
-        const failed = chrome.runtime.lastError || !copied;
-        if (button?.isConnected) {
-          button.textContent = failed ? 'Copy failed' : 'Copied';
-        }
-      }
-    );
-  }
 
   showPopup(text: string, anchor?: Range | TextField) {
     if (!this.config || (!anchor && this.selection)) {
@@ -447,17 +410,8 @@ class RcxContent {
     }
 
     this.anchor = anchor;
-    this.popup.dataset.theme = this.config.popupcolor;
     this.popup.style.display = '';
     this.popup.innerHTML = text;
-    if (anchor) {
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.lang = 'en';
-      copy.textContent = 'Copy';
-      copy.addEventListener('click', () => this.copyEntry());
-      this.popup.append(copy);
-    }
     this.positionPopup();
   }
 

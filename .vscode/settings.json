@@ -3,9 +3,6 @@
   "css.validate": false,
   "scss.validate": false,
   "prettier.documentSelectors": ["*.md"],
-  "files.associations": {
-    ".all-contributorsrc": "json"
-  },
   "stylelint.snippet": ["css", "less", "postcss", "ts"],
   "stylelint.validate": ["css", "less", "postcss", "ts"],
   "eslint.probe": [

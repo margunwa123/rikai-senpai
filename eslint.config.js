@@ -3,7 +3,6 @@ import prettiereslint from 'eslint-config-prettier';
 import chaifriendlyeslint from 'eslint-plugin-chai-friendly';
 import importeslint from 'eslint-plugin-import-x';
 import jsoneslint from 'eslint-plugin-json';
-import { configs as liteslint } from 'eslint-plugin-lit';
 import mochaeslint from 'eslint-plugin-mocha';
 import nodeeslint from 'eslint-plugin-n';
 import promiseeslint from 'eslint-plugin-promise';
@@ -22,7 +21,6 @@ export default tseslint.config(
     ignores: ['**/dist'],
   },
   eslint.configs.recommended,
-  liteslint['flat/recommended'],
   jsoneslint.configs['recommended-with-comments'],
   mochaeslint.configs.recommended,
   promiseeslint.configs['flat/recommended'],
@@ -127,7 +125,6 @@ export default tseslint.config(
     files: [
       // Enumeration of node scripts and configs.
       '**/web-test-runner.config.js',
-      'utils/*',
       '**/snowpack.config.cjs',
       '**/commitlint.config.cjs',
       '**/.prettierrc.cjs',

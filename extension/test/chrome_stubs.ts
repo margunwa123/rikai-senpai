@@ -14,10 +14,6 @@ window.chrome = Object.assign(window.chrome, sinonChrome);
 // support. We'll use normal sinon stubs as it's hard to access the
 // sinon-chrome special stubs and we don't use flush.
 const mv3_stubs = {
-  offscreen: {
-    createDocument: sinon.stub(),
-    Reason: { AUDIO_PLAYBACK: 0, CLIPBOARD: 1 },
-  },
   action: {
     setBadgeText: sinon.stub(),
     setBadgeBackgroundColor: sinon.stub(),

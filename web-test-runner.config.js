@@ -2,7 +2,6 @@ import { vitePlugin } from '@remcovaes/web-test-runner-vite-plugin';
 import { defaultReporter } from '@web/test-runner';
 import { browserstackLauncher } from '@web/test-runner-browserstack';
 import { puppeteerLauncher } from '@web/test-runner-puppeteer';
-import { visualRegressionPlugin } from '@web/test-runner-visual-regression/plugin';
 import isDocker from 'is-docker';
 
 // Set NODE_ENV to test for later use in vite.config.ts.
@@ -115,7 +114,6 @@ class SpecReporter {
 }
 
 // disable-gpu required if no X server is available.
-// Leave it off by default, as it may add variance to visual tests.
 const chromeArgs = ['--disable-gpu', '--remote-debugging-port=9333'];
 if (isDocker) {
   // Inside of docker, Chrome's sandbox causes an error.
@@ -142,14 +140,7 @@ const defaultConfig = {
       },
     }),
   ],
-  plugins: [
-    vitePlugin(),
-    visualRegressionPlugin({
-      update: process.argv.includes('--update-visual-baseline'),
-      // When not running in Github Actions, save to an unpushed local folder.
-      baseDir: process.env.CI ? 'screenshots' : 'local-screenshots',
-    }),
-  ],
+  plugins: [vitePlugin()],
   // Use custom runner HTML to add chrome stubs early since chrome APIs are used during
   // file initialization in rikaikun.
   testRunnerHtml: (testFramework) =>
@@ -189,8 +180,6 @@ if (process.argv.includes('--browserstack')) {
     // how many browsers to run concurrently in browserstack. increasing this significantly
     // reduces testing time, but your subscription might limit concurrent connections
     concurrentBrowsers: 2,
-    // Set concurrency to 1 so tests don't interfere during screenshots.
-    concurrency: 1,
     browsers: [
       browserstackLauncher({
         capabilities: {
@@ -198,8 +187,6 @@ if (process.argv.includes('--browserstack')) {
           browserVersion: 'latest',
           os: 'windows',
           os_version: '10',
-          // Used when creating the browser directory for screenshots
-          platform: 'windows 10',
           // your username and key for browserstack, you can get this from your browserstack account
           // it's recommended to store these as environment variables
           'browserstack.user': process.env.BROWSER_STACK_USERNAME,

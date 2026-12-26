@@ -48,7 +48,6 @@ import {
   SKIPPABLE,
 } from './character_info';
 import { Config } from './configuration';
-import { parseWordDictEntry } from './parse-word-dict-entry';
 
 interface Deinflection {
   word: string;
@@ -61,16 +60,8 @@ type DictData = {
 };
 
 type DictEntryData = {
-  kanji: string;
-  onkun: string;
-  nanori: string;
-  bushumei: string;
-  misc: Record<string, string>;
-  eigo: string;
-  hasNames: boolean;
   data: DictData[];
   hasMore: boolean;
-  title: string;
   index: number;
   matchLen: number;
 };
@@ -97,16 +88,8 @@ interface DeinflectionRuleGroup {
 
 // Be careful of using directly due to object keys.
 const defaultDictEntryData: DictEntryData = {
-  kanji: '',
-  onkun: '',
-  nanori: '',
-  bushumei: '',
-  misc: {},
-  eigo: '',
-  hasNames: false,
   data: [],
   hasMore: false,
-  title: '',
   index: 0,
   matchLen: 0,
 };
@@ -114,12 +97,8 @@ const defaultDictEntryData: DictEntryData = {
 class RcxDict {
   private static instance: RcxDict;
 
-  nameDict = '';
-  nameIndex = '';
   wordDict = '';
   wordIndex = '';
-  kanjiData = '';
-  radData: string[] = [];
   difReasons: string[] = [];
   difRules: DeinflectionRuleGroup[] = [];
   config: Config;
@@ -144,14 +123,7 @@ class RcxDict {
   async init() {
     const started = +new Date();
 
-    // TODO(melink14): This waits on name data eagerly which slows down init, consider
-    // making it lazy since people often don't use the name dictionary.
-    [, , this.nameDict, this.nameIndex] = await Promise.all([
-      this.loadDictionaries(),
-      this.loadDeinflectionData(),
-      this.fileReadAsync(chrome.runtime.getURL('data/names.dat')),
-      this.fileReadAsync(chrome.runtime.getURL('data/names.idx')),
-    ]);
+    await Promise.all([this.loadDictionaries(), this.loadDeinflectionData()]);
 
     const ended = +new Date();
     console.log('rcxDict main then in ' + (ended - started));
@@ -176,13 +148,10 @@ class RcxDict {
   //  Note: These are mostly flat text files; loaded as one continuous string to
   //  reduce memory use
   private async loadDictionaries(): Promise<void> {
-    [this.wordDict, this.wordIndex, this.kanjiData, this.radData] =
-      await Promise.all([
-        this.fileReadAsync(chrome.runtime.getURL('data/dict.dat')),
-        this.fileReadAsync(chrome.runtime.getURL('data/dict.idx')),
-        this.fileReadAsync(chrome.runtime.getURL('data/kanji.dat')),
-        this.fileReadAsyncAsArray(chrome.runtime.getURL('data/radicals.dat')),
-      ]);
+    [this.wordDict, this.wordIndex] = await Promise.all([
+      this.fileReadAsync(chrome.runtime.getURL('data/dict.dat')),
+      this.fileReadAsync(chrome.runtime.getURL('data/dict.idx')),
+    ]);
   }
 
   private async loadDeinflectionData() {
@@ -303,8 +272,7 @@ class RcxDict {
    * skipped and some double byte characters are converted to single byte
    * characters, the `trueLengths` array is returned to map the true length of
    * the input text to the converted text. This is required so that highlighting
-   * the text on the page works correctly. It is also used by the `translate`
-   * method to properly divide up blocks of text.
+   * the text on the page works correctly.
    */
   private normalizeInputForLookup(inputText: string): {
     normalizedInput: string;
@@ -347,36 +315,18 @@ class RcxDict {
     return { normalizedInput: result, trueLengths };
   }
 
-  public wordSearch(
-    word: string,
-    doNames: boolean,
-    max?: number
-  ): DictEntryData | null {
+  public wordSearch(word: string, max?: number): DictEntryData | null {
     const entry = RcxDict.createDefaultDictEntry();
     const normalizationResult = this.normalizeInputForLookup(word);
     word = normalizationResult.normalizedInput;
 
-    let dict: string;
-    let index;
-    let maxTrim;
+    const dict = this.wordDict;
+    const index = this.wordIndex;
+    let maxTrim = this.config.maxDictEntries;
     const cache: { [key: string]: number[] } = {};
     const have = [];
     let count = 0;
     let maxLen = 0;
-
-    if (doNames) {
-      // check: split this
-
-      dict = this.nameDict;
-      index = this.nameIndex;
-      maxTrim = 20; // this.config.namax;
-      entry.hasNames = true;
-      console.log('doNames');
-    } else {
-      dict = this.wordDict;
-      index = this.wordIndex;
-      maxTrim = this.config.maxDictEntries;
-    }
 
     if (max) {
       maxTrim = max;
@@ -386,13 +336,7 @@ class RcxDict {
 
     while (word.length > 0) {
       const showInf = count !== 0;
-      let possibleDeinflections: Deinflection[];
-
-      if (doNames) {
-        possibleDeinflections = [{ word: word, type: 0xff, reason: '' }];
-      } else {
-        possibleDeinflections = this.deinflect(word);
-      }
+      const possibleDeinflections = this.deinflect(word);
 
       for (let i = 0; i < possibleDeinflections.length; i++) {
         const currentDeinflection = possibleDeinflections[i];
@@ -502,129 +446,12 @@ class RcxDict {
     return entry;
   }
 
-  public translate(text: string): (DictEntryData & { textLen: number }) | null {
-    let e: DictEntryData | null;
-    const o: DictEntryData & {
-      textLen: number;
-    } = { textLen: text.length, ...RcxDict.createDefaultDictEntry() };
-    let skip;
-
-    while (text.length > 0) {
-      e = this.wordSearch(text, false, 1);
-      if (e !== null) {
-        if (o.data.length >= this.config.maxDictEntries) {
-          o.hasMore = true;
-          break;
-        }
-        o.data.push(e.data[0]);
-        skip = e.matchLen;
-      } else {
-        skip = 1;
-      }
-      text = text.substr(skip, text.length - skip);
-    }
-
-    if (o.data.length === 0) {
-      return null;
-    }
-
-    o.textLen -= text.length;
-    return o;
-  }
-
-  public kanjiSearch(kanji: string): DictEntryData | null {
-    const hex = '0123456789ABCDEF';
-
-    let kanjiCharCode = kanji.charCodeAt(0);
-    if (kanjiCharCode < 0x3000) {
-      return null;
-    }
-
-    const kde = this.find(this.kanjiData, kanji);
-    if (!kde) {
-      return null;
-    }
-
-    const a = kde.split('|');
-    if (a.length !== 6) {
-      return null;
-    }
-
-    const entry = RcxDict.createDefaultDictEntry();
-    entry.kanji = a[0];
-
-    entry.misc = {};
-    entry.misc.U =
-      hex[(kanjiCharCode >>> 12) & 15] +
-      hex[(kanjiCharCode >>> 8) & 15] +
-      hex[(kanjiCharCode >>> 4) & 15] +
-      hex[kanjiCharCode & 15];
-
-    const b = a[1].split(' ');
-    for (kanjiCharCode = 0; kanjiCharCode < b.length; ++kanjiCharCode) {
-      if (b[kanjiCharCode].match(/^([A-Z]+)(.*)/)) {
-        if (!entry.misc[RegExp.$1]) {
-          entry.misc[RegExp.$1] = RegExp.$2;
-        } else {
-          entry.misc[RegExp.$1] += ' ' + RegExp.$2;
-        }
-        // Replace ':' delimiter with proper spaces for Heisig keywords.
-        if (RegExp.$1.startsWith('L') || RegExp.$1.startsWith('DN')) {
-          entry.misc[RegExp.$1] = entry.misc[RegExp.$1].replace(/[:]/g, ' ');
-        }
-      }
-    }
-
-    entry.onkun = a[2].replace(/\s+/g, '\u3001 ');
-    entry.nanori = a[3].replace(/\s+/g, '\u3001 ');
-    entry.bushumei = a[4].replace(/\s+/g, '\u3001 ');
-    entry.eigo = a[5];
-
-    return entry;
-  }
-
-  private static readonly KANJI_INFO_LABELS: {
-    code: string;
-    kanjiInfoLabel: string;
-  }[] = [
-    /*
-      This is a small list of kanji info labels we currently don't include:
-        'C',   'Classical Radical',
-        'DR',  'Father Joseph De Roo Index',
-        'DO',  'P.G. O\'Neill Index',
-        'O',   'P.G. O\'Neill Japanese Names Index',
-        'Q',   'Four Corner Code',
-        'MN',  'Morohashi Daikanwajiten Index',
-        'MP',  'Morohashi Daikanwajiten Volume/Page',
-        'K',  'Gakken Kanji Dictionary Index',
-        'W',  'Korean Reading',
-      Here is a comprehensive up-to-date list of all the kanji info labels:
-        http://www.edrdg.org/wiki/index.php/KANJIDIC_Project
-    */
-    { code: 'H', kanjiInfoLabel: 'Halpern' },
-    { code: 'L', kanjiInfoLabel: 'Heisig 5th Edition' },
-    { code: 'DN', kanjiInfoLabel: 'Heisig 6th Edition' },
-    { code: 'E', kanjiInfoLabel: 'Henshall' },
-    { code: 'DK', kanjiInfoLabel: 'Kanji Learners Dictionary' },
-    { code: 'DL', kanjiInfoLabel: 'Kanji Learners Dictionary 2nd Edition' },
-    { code: 'N', kanjiInfoLabel: 'Nelson' },
-    { code: 'V', kanjiInfoLabel: 'New Nelson' },
-    { code: 'Y', kanjiInfoLabel: 'PinYin' },
-    { code: 'P', kanjiInfoLabel: 'Skip Pattern' },
-    { code: 'IN', kanjiInfoLabel: 'Tuttle Kanji & Kana' },
-    { code: 'I', kanjiInfoLabel: 'Tuttle Kanji Dictionary' },
-    { code: 'U', kanjiInfoLabel: 'Unicode' },
-  ];
-
   // TODO: Entry should be extracted as separate type.
   public makeHtml(entry: DictEntryData | null) {
     let e;
-    let c;
     let s;
     let t;
     let i;
-    let j;
-    let n;
 
     if (entry === null) {
       return '';
@@ -632,336 +459,82 @@ class RcxDict {
 
     const b = [];
 
-    if (entry.kanji) {
-      let yomi;
-      let box;
-      let k;
-      let nums;
-
-      yomi = entry.onkun.replace(
-        /\.([^\u3001]+)/g,
-        `<span class="k-yomi${
-          this.config.outlineOkurigana ? '-hi' : '-no-hi'
-        }">$1</span>`
-      );
-      if (entry.nanori.length) {
-        yomi +=
-          '<br/><span class="k-yomi-ti">\u540D\u4E57\u308A</span> ' +
-          entry.nanori;
-      }
-      if (entry.bushumei.length) {
-        yomi +=
-          '<br/><span class="k-yomi-ti">\u90E8\u9996\u540D</span> ' +
-          entry.bushumei;
-      }
-
-      const bn = parseInt(entry.misc.B) - 1;
-      k = parseInt(entry.misc.G);
-      switch (k) {
-        case 8:
-          k = 'general<br/>use';
-          break;
-        case 9:
-          k = 'name<br/>use';
-          break;
-        default:
-          k = isNaN(k) ? '-' : 'grade<br/>' + k;
-          break;
-      }
-      box =
-        '<table class="k-abox-tb"><tr>' +
-        '<td class="k-abox-r">radical<br/>' +
-        this.radData[bn].charAt(0) +
-        ' ' +
-        (bn + 1) +
-        '</td>' +
-        '<td class="k-abox-g">' +
-        k +
-        '</td>' +
-        '</tr><tr>' +
-        '<td class="k-abox-f">freq<br/>' +
-        (entry.misc.F ? entry.misc.F : '-') +
-        '</td>' +
-        '<td class="k-abox-s">strokes<br/>' +
-        entry.misc.S +
-        '</td>' +
-        '</tr></table>';
-      if (this.config.kanjicomponents) {
-        k = this.radData[bn].split('\t');
-        box +=
-          '<table class="k-bbox-tb">' +
-          '<tr><td class="k-bbox-1a">' +
-          k[0] +
-          '</td>' +
-          '<td class="k-bbox-1b">' +
-          k[2] +
-          '</td>' +
-          '<td class="k-bbox-1b">' +
-          k[3] +
-          '</td></tr>';
-        j = 1;
-        for (i = 0; i < this.radData.length; ++i) {
-          s = this.radData[i];
-          if (bn !== i && s.indexOf(entry.kanji) !== -1) {
-            k = s.split('\t');
-            c = ' class="k-bbox-' + (j ^= 1);
-            box +=
-              '<tr><td' +
-              c +
-              'a">' +
-              k[0] +
-              '</td>' +
-              '<td' +
-              c +
-              'b">' +
-              k[2] +
-              '</td>' +
-              '<td' +
-              c +
-              'b">' +
-              k[3] +
-              '</td></tr>';
-          }
-        }
-        box += '</table>';
-      }
-
-      nums = '';
-      j = 0;
-
-      const kanjiInfo = this.config.kanjiInfo;
-      for (const info of kanjiInfo) {
-        if (!info.shouldDisplay) {
-          continue;
-        }
-        c = info.code;
-        s = entry.misc[c];
-        c = ' class="k-mix-td' + (j ^= 1) + '"';
-        nums +=
-          '<tr><td' +
-          c +
-          '>' +
-          info.name +
-          '</td><td' +
-          c +
-          '>' +
-          (s || '-') +
-          '</td></tr>';
-      }
-      if (nums.length) {
-        nums = '<table class="k-mix-tb">' + nums + '</table>';
-      }
-
-      b.push('<table class="k-main-tb"><tr><td valign="top">');
-      b.push(box);
-      b.push('<span class="k-kanji">' + entry.kanji + '</span><br/>');
-      b.push('<div class="k-eigo">' + entry.eigo + '</div>');
-      b.push('<div class="k-yomi">' + yomi + '</div>');
-      b.push('</td></tr><tr><td>' + nums + '</td></tr></table>');
-      return b.join('');
-    }
-
     s = t = '';
 
-    if (entry.hasNames) {
-      c = [];
+    let pK = '';
+    let k = undefined;
 
-      b.push(
-        '<div class="w-title">Names Dictionary</div><table class="w-na-tb"><tr><td>'
-      );
-      for (i = 0; i < entry.data.length; ++i) {
-        e = entry.data[i].entry.match(/^(.+?)\s+(?:\[(.*?)\])?\s*\/(.+)\//);
-        if (!e) {
-          continue;
-        }
+    if (!entry.index) {
+      entry.index = 0;
+    }
 
-        // the next two lines re-process the entries that contain separate
-        // search key and spelling due to mixed hiragana/katakana spelling
-        const e3 = e[3].match(/^(.+?)\s+(?:\[(.*?)\])?\s*\/(.+)\//);
-        if (e3) {
-          e = e3;
-        }
+    if (entry.index !== 0) {
+      b.push('<span class="small-info">... (\'j\' for more)</span><br/>');
+    }
 
-        if (s !== e[3]) {
-          c.push(t);
-          t = '';
-        }
-
-        if (e[2]) {
-          c.push(
-            '<span class="w-kanji">' +
-              e[1] +
-              '</span> &#32; <span class="w-kana">' +
-              e[2] +
-              '</span><br/> '
-          );
-        } else {
-          c.push('<span class="w-kana">' + e[1] + '</span><br/> ');
-        }
-
-        s = e[3];
-        console.log('e[1]: ' + e[1]);
-        console.log('e[2]: ' + e[2]);
-        console.log('e[3]: ' + e[3]);
-        t = '<span class="w-def">' + s.replace(/\//g, '; ') + '</span><br/>';
+    for (
+      i = entry.index;
+      i < Math.min(this.config.maxDictEntries + entry.index, entry.data.length);
+      ++i
+    ) {
+      e = entry.data[i].entry.match(/^(.+?)\s+(?:\[(.*?)\])?\s*\/(.+)\//);
+      if (!e) {
+        continue;
       }
-      c.push(t);
-      if (c.length > 4) {
-        n = (c.length >> 1) + 1;
-        b.push(c.slice(0, n + 1).join(''));
 
-        t = c[n];
-        c = c.slice(n, c.length);
-        for (i = 0; i < c.length; ++i) {
-          if (c[i].indexOf('w-def') !== -1) {
-            if (t !== c[i]) {
-              b.push(c[i]);
-            }
-            if (i === 0) {
-              c.shift();
-            }
-            break;
-          }
-        }
+      /*
+        e[1] = kanji/kana
+        e[2] = kana
+        e[3] = definition
+      */
 
-        b.push('</td><td>');
-        b.push(c.join(''));
+      if (s !== e[3]) {
+        b.push(t);
+        pK = k = '';
       } else {
-        b.push(c.join(''));
-      }
-      if (entry.hasMore) {
-        b.push('...<br/>');
-      }
-      b.push('</td></tr></table>');
-    } else {
-      if (entry.title) {
-        b.push('<div class="w-title">' + entry.title + '</div>');
+        k = t.length ? '<br/>' : '';
       }
 
-      let pK = '';
-      let k = undefined;
-
-      if (!entry.index) {
-        entry.index = 0;
-      }
-
-      if (entry.index !== 0) {
-        b.push('<span class="small-info">... (\'j\' for more)</span><br/>');
-      }
-
-      for (
-        i = entry.index;
-        i <
-        Math.min(this.config.maxDictEntries + entry.index, entry.data.length);
-        ++i
-      ) {
-        e = entry.data[i].entry.match(/^(.+?)\s+(?:\[(.*?)\])?\s*\/(.+)\//);
-        if (!e) {
-          continue;
-        }
-
-        /*
-          e[1] = kanji/kana
-          e[2] = kana
-          e[3] = definition
-        */
-
-        if (s !== e[3]) {
-          b.push(t);
-          pK = k = '';
+      if (e[2]) {
+        if (pK === e[1]) {
+          k = '\u3001 <span class="w-kana">' + e[2] + '</span>';
         } else {
-          k = t.length ? '<br/>' : '';
+          k +=
+            '<span class="w-kanji">' +
+            e[1] +
+            '</span> &#32; <span class="w-kana">' +
+            e[2] +
+            '</span>';
         }
-
-        if (e[2]) {
-          if (pK === e[1]) {
-            k = '\u3001 <span class="w-kana">' + e[2] + '</span>';
-          } else {
-            k +=
-              '<span class="w-kanji">' +
-              e[1] +
-              '</span> &#32; <span class="w-kana">' +
-              e[2] +
-              '</span>';
-          }
-          pK = e[1];
-        } else {
-          k += '<span class="w-kana">' + e[1] + '</span>';
-          pK = '';
-        }
-        b.push(k);
-
-        if (entry.data[i].reason) {
-          b.push(' <span class="w-conj">(' + entry.data[i].reason + ')</span>');
-        }
-
-        s = e[3];
-        t = s.replace(/\//g, '; ');
-
-        if (!this.config.onlyreading) {
-          t = '<br/><span class="w-def">' + t + '</span><br/>';
-        } else {
-          t = '<br/>';
-        }
+        pK = e[1];
+      } else {
+        k += '<span class="w-kana">' + e[1] + '</span>';
+        pK = '';
       }
-      b.push(t);
-      if (
-        entry.hasMore &&
-        entry.index < entry.data.length - this.config.maxDictEntries
-      ) {
-        b.push('<span class="small-info">... (\'k\' for more)</span><br/>');
+      b.push(k);
+
+      if (entry.data[i].reason) {
+        b.push(' <span class="w-conj">(' + entry.data[i].reason + ')</span>');
       }
+
+      s = e[3];
+      t = s.replace(/\//g, '; ');
+
+      if (!this.config.onlyreading) {
+        t = '<br/><span class="w-def">' + t + '</span><br/>';
+      } else {
+        t = '<br/>';
+      }
+    }
+    b.push(t);
+    if (
+      entry.hasMore &&
+      entry.index < entry.data.length - this.config.maxDictEntries
+    ) {
+      b.push('<span class="small-info">... (\'k\' for more)</span><br/>');
     }
 
     return b.join('');
-  }
-
-  public makeText(entry: DictEntryData | null, max: number): string {
-    if (entry === null) {
-      return '';
-    }
-
-    const result = [];
-
-    if (entry.kanji) {
-      result.push(entry.kanji + '\n');
-      result.push((entry.eigo.length ? entry.eigo : '-') + '\n');
-
-      result.push(
-        entry.onkun.replace(/\.([^\u3001]+)/g, '\uFF08$1\uFF09') + '\n'
-      );
-      if (entry.nanori.length) {
-        result.push('\u540D\u4E57\u308A\t' + entry.nanori + '\n');
-      }
-      if (entry.bushumei.length) {
-        result.push('\u90E8\u9996\u540D\t' + entry.bushumei + '\n');
-      }
-
-      for (const { code, kanjiInfoLabel } of RcxDict.KANJI_INFO_LABELS) {
-        const kanjiInfo = entry.misc[code] || '-';
-        result.push(kanjiInfoLabel + '\t' + kanjiInfo + '\n');
-      }
-    } else {
-      if (max > entry.data.length) {
-        max = entry.data.length;
-      }
-      for (let i = 0; i < max; ++i) {
-        const wordDictEntry = parseWordDictEntry(entry.data[i].entry);
-        if (!wordDictEntry) {
-          continue;
-        }
-        const { word, pronunciation, definitions } = wordDictEntry;
-
-        if (pronunciation) {
-          result.push(word + '\t' + pronunciation);
-        } else {
-          result.push(word);
-        }
-
-        result.push('\t' + definitions.join('; ') + '\n');
-      }
-    }
-    return result.join('');
   }
 }
 

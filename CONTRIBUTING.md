@@ -30,7 +30,7 @@ The tips and guidelines below are intended to help both contributors and maintai
 
 **Responsibilities**
 
-- Be welcoming and treat everyone with respect as per the [Code of Conduct](CODE_OF_CONDUCT.md).
+- Be welcoming and treat everyone with respect.
 - Before doing any major work, [open an issue](https://github.com/melink14/rikaikun/issues/new/choose) to garner community feedback.
 
 ## Code Contributions
@@ -47,16 +47,14 @@ If you get stuck, push your code early and ask for feedback on the issue.
 ### Getting started
 
 1. After you check out the code, run `npm install` ([npm installation guide](https://www.npmjs.com/get-npm)) to get the rikaikun dev tools ready.
-   1. By default, `npm install` will also run a test suite and install visual test baselines in the local-screenshots directory.
 2. Make your changes and commit them locally. Run `npm run fix` often to ensure your code follows style guidelines. This runs before you push by default as well.
 3. Add tests for your new code in the `extension/test` directory.
-   1. If you add a new feature to the in page popup, be sure to add a set of visual screenshot tests for it as well. See `e2e_visual_test.js` for examples.
 4. Run `npm run build` to create an unpackaged instance of rikaikun in the `dist` directory. Load this into Chrome to test your changes.
 5. When you're satisfied with your changes, commit your code, check that your commit message follows [these guidelines](#git-commit-messages), and start a pull request.
 
 ### Testing
 
-rikaikun originally didn't have any tests but we're slowly building up test coverage as new functionality gets added. Right now, testing is focused around unit testing (including screenshot tests) but hopefully e2e testing will be added soon.
+rikaikun originally didn't have any tests but we're slowly building up test coverage as new functionality gets added. Right now, testing is focused around unit testing.
 Testing stack:
 
 - [@web/test-runner](https://modern-web.dev/docs/test-runner/overview/) is a modern test runner which works with snowpack. It is configured as follows:
@@ -81,7 +79,7 @@ For now, follow the [advice at this guide](https://github.com/goldbergyoni/javas
 
 ##### Coverage
 
-After your PR passes presubmit, codecov will add a comment analyzing how your change affects code coverage in the repo. You should have test coverage for all new functionality added in your PR (we don't want it to break!). Sometimes it's hard to understand which branches are missing coverage so please ask if you're having trouble.
+Run `npm run presubmit:coverage` to see how your change affects code coverage. You should have test coverage for all new functionality added in your PR.
 
 ### Pull Requests
 
@@ -92,14 +90,12 @@ Pull requests (PR) are where the main discussion around _how_ you implemented yo
 - The PR title should be a single descriptive phrase of the one thing the PR accomplishes. This should be the first line of your PR commit.
 - The PR body should give extra details and include links to related issues, pull requests and outside references. This should be the body and footer of your commit.
 - Your PR should start with one commit which contains your new code. During the course of review, it's better to add commits to your branch instead of amending or rebasing because otherwise Github loses the evolution of the code. When your PR is merged, it will be squashed back into one commit.
-- If your PR introduces visual changes, it's normal for the tests to fail in the first pass. After they fail, Github will add a commit to the PR which updates the baselines for easy comparing.
-  - This may not work for PRs from forks. In that case, reach out to a maintainer for help. Essentially, you can download the new baseline images as a Github Action artifact and commit them yourself.
 
 ## Style Guides
 
 ### Git Commit Messages
 
-rikaikun follows the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#summary) specification. This allows us to automatically generate new versions and change logs and reduces some cognitive load when first reading a commit. There is a git commit-msg hook which will ensure commit messages are to spec.
+rikaikun follows the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#summary) specification. This reduces some cognitive load when first reading a commit. There is a git commit-msg hook which will ensure commit messages are to spec.
 
 In brief, commit messages should look like:
 
@@ -110,8 +106,6 @@ In brief, commit messages should look like:
     [optional body]
 
     [optional footer(s)]
-
-If your change requires a newer version of Chrome than was required previously, include `BREAKING CHANGE` with an explanation in the footer.
 
 Here are examples of the types currently in use ([partial source](http://karma-runner.github.io/1.0/dev/git-commit-msg.html)):
 
