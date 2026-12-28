@@ -47,7 +47,7 @@
   "homepage": "https://github.com/melink14/rikaikun#readme",
   "devDependencies": {
     "@commitlint/cli": "^21.1.0",
-    "@commitlint/config-conventional": "^21.0.2",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^9.39.2",
     "@remcovaes/web-test-runner-vite-plugin": "^1.4.1",
     "@stylelint/postcss-css-in-js": "^0.38.0",
