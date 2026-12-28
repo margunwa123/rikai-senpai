@@ -85,7 +85,7 @@
     "patch-package": "^8.0.1",
     "prettier": "^3.8.4",
     "prettier-plugin-jsdoc": "^1.8.1",
-    "sinon": "^22.0.0",
+    "sinon": "^22.1.0",
     "sinon-chai": "^4.0.1",
     "sinon-chrome": "^3.0.1",
     "stylelint": "^17.1.1",
